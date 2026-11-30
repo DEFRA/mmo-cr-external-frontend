@@ -65,7 +65,7 @@ describe('#assertAuthenticationConfiguration', () => {
   )
 
   test('Should reject a tenant ID that is not a GUID', () => {
-    useEntra({ tenantId: 'EXTIDMMOExternalTenantDev' })
+    useEntra({ tenantId: 'not-a-guid' })
 
     expect(() => assertAuthenticationConfiguration()).toThrow(
       'ENTRA_TENANT_ID must be a GUID'

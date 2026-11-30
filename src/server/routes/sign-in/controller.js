@@ -114,7 +114,8 @@ function logFailure(request, error, message) {
     errorCode: error?.errorCode,
     subError: error?.subError,
     causeCode: error?.causeCode,
-    causeMessage: error?.causeMessage
+    causeMessage: error?.causeMessage,
+    causeChain: error?.causeChain
   }
 
   if (error?.reason === signInFailure.unavailable) {

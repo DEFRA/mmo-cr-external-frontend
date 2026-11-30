@@ -39,16 +39,28 @@ export class EntraSignInError extends Error {
     this.subError = detail?.suberror
     this.causeCode = detail?.causeCode
     this.causeMessage = detail?.causeMessage
+    this.causeChain = detail?.causeChain
   }
 }
 
 function proxyDispatcher() {
-  const proxyUrl = config.get('httpProxy')
+  const proxyUrl = effectiveProxyUrl()
   return proxyUrl ? new ProxyAgent({ uri: proxyUrl }) : undefined
 }
 
+function effectiveProxyUrl() {
+  return (
+    config.get('httpProxy') ||
+    process.env.CDP_HTTPS_PROXY ||
+    process.env.HTTPS_PROXY ||
+    process.env.CDP_HTTP_PROXY ||
+    process.env.HTTP_PROXY ||
+    null
+  )
+}
+
 function proxyDetails() {
-  const proxyUrl = config.get('httpProxy')
+  const proxyUrl = effectiveProxyUrl()
   if (!proxyUrl) {
     return { proxyConfigured: false }
   }
@@ -86,6 +98,35 @@ function redactedBody(body) {
   )
 }
 
+function transportCauseChain(error) {
+  const chain = []
+  let cause = error
+
+  for (let depth = 0; cause && depth < 5; depth += 1) {
+    chain.push({
+      name: cause.name ?? null,
+      code: cause.code ?? null,
+      errno: cause.errno ?? null,
+      syscall: cause.syscall ?? null,
+      address: cause.address ?? null,
+      port: cause.port ?? null,
+      message: cause.message ?? null
+    })
+    cause = cause.cause
+  }
+
+  return chain
+}
+
+function proxyResponseDetails(response) {
+  return {
+    location: response.headers.get('location'),
+    via: response.headers.get('via'),
+    squidError: response.headers.get('x-squid-error'),
+    cacheStatus: response.headers.get('cache-status')
+  }
+}
+
 // Logs Entra's whole response with tokens redacted; request values (email, password, code) are never logged.
 function logEntraResponse({ step, url, fields, response, body, durationMs }) {
   const entra = {
@@ -96,7 +137,8 @@ function logEntraResponse({ step, url, fields, response, body, durationMs }) {
     durationMs,
     event: 'response_received',
     contentType: response.headers.get('content-type'),
-    response: redactedBody(body)
+    response: redactedBody(body),
+    proxyResponse: proxyResponseDetails(response)
   }
 
   if (response.ok && body && body.challenge_type !== 'redirect') {
@@ -177,6 +219,7 @@ function logNetworkError({ step, url, fields, startedAt, error }) {
   const causeCode = error?.cause?.code ?? null
   const causeMessage =
     error?.cause?.message ?? error?.message ?? 'Unknown network error'
+  const causeChain = transportCauseChain(error)
   entraLogger.error(
     {
       entra: {
@@ -186,13 +229,19 @@ function logNetworkError({ step, url, fields, startedAt, error }) {
         durationMs: Date.now() - startedAt,
         event: 'network_error',
         errorName: error?.name,
+        errorCode: error?.code ?? null,
+        errorErrno: error?.errno ?? null,
+        errorSyscall: error?.syscall ?? null,
+        errorAddress: error?.address ?? null,
+        errorPort: error?.port ?? null,
         causeCode,
-        causeMessage
+        causeMessage,
+        causeChain
       }
     },
     `Entra ${step} request failed to reach Entra`
   )
-  return { causeCode, causeMessage }
+  return { causeCode, causeMessage, causeChain }
 }
 
 function unavailableError(error, cause) {
@@ -200,7 +249,8 @@ function unavailableError(error, cause) {
     error: 'network_error',
     suberror: cause.causeCode ?? error?.name ?? 'unknown',
     causeCode: cause.causeCode,
-    causeMessage: cause.causeMessage
+    causeMessage: cause.causeMessage,
+    causeChain: cause.causeChain
   })
 }
 

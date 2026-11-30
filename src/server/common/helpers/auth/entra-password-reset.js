@@ -43,6 +43,7 @@ export class PasswordResetError extends Error {
     this.subError = cause?.subError
     this.causeCode = cause?.causeCode
     this.causeMessage = cause?.causeMessage
+    this.causeChain = cause?.causeChain
     this.continuationToken = cause?.continuationToken
   }
 }

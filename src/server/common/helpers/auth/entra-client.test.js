@@ -130,6 +130,84 @@ describe('#post', () => {
     })
   })
 
+  test('Logs nested transport cause details', async () => {
+    vi.spyOn(entraLogger, 'error').mockImplementation(() => {})
+    const root = Object.assign(new Error('fetch failed'), {
+      code: 'UND_ERR_CONNECT',
+      errno: -60,
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 3128,
+      cause: Object.assign(new Error('Connection refused'), {
+        code: 'ECONNREFUSED',
+        errno: -111,
+        syscall: 'connect',
+        cause: new Error('proxy unreachable')
+      })
+    })
+    globalThis.fetch = vi.fn(async () => {
+      throw root
+    })
+
+    await expect(
+      post('initiate', { username: 'user@test.com' })
+    ).rejects.toMatchObject({
+      reason: 'unavailable',
+      causeCode: 'ECONNREFUSED',
+      causeChain: expect.any(Array)
+    })
+
+    const networkCall = entraLogger.error.mock.calls.find(
+      ([logged]) => logged.entra?.event === 'network_error'
+    )
+    expect(networkCall[0].entra).toMatchObject({
+      errorCode: 'UND_ERR_CONNECT',
+      errorErrno: -60,
+      errorSyscall: 'connect',
+      errorAddress: '127.0.0.1',
+      errorPort: 3128,
+      causeCode: 'ECONNREFUSED',
+      causeChain: [
+        expect.objectContaining({ code: 'UND_ERR_CONNECT' }),
+        expect.objectContaining({ code: 'ECONNREFUSED' }),
+        expect.objectContaining({ message: 'proxy unreachable' })
+      ]
+    })
+  })
+
+  test('Logs proxy 403 response headers', async () => {
+    vi.spyOn(entraLogger, 'error').mockImplementation(() => {})
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response('<html>Access Denied</html>', {
+          status: 403,
+          headers: {
+            'Content-Type': 'text/html',
+            'X-Squid-Error': 'ERR_CUSTOM_ACCESS_DENIED',
+            Via: 'squid/7.6',
+            Location: 'file:///ERR_CUSTOM_ACCESS_DENIED'
+          }
+        })
+    )
+
+    await expect(
+      post('initiate', { username: 'user@test.com' })
+    ).rejects.toMatchObject({ reason: 'unavailable' })
+
+    const responseCall = entraLogger.error.mock.calls.find(
+      ([logged]) => logged.entra?.event === 'response_received'
+    )
+    expect(responseCall[0].entra).toMatchObject({
+      status: 403,
+      proxyResponse: {
+        location: 'file:///ERR_CUSTOM_ACCESS_DENIED',
+        via: 'squid/7.6',
+        squidError: 'ERR_CUSTOM_ACCESS_DENIED',
+        cacheStatus: null
+      }
+    })
+  })
+
   test('Uses Undici and logs valid proxy details', async () => {
     config.set('httpProxy', 'http://proxy.test:8080')
     mockUndiciFetch.mockResolvedValue(
