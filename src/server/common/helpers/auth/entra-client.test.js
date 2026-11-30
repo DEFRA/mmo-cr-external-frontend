@@ -13,13 +13,34 @@ vi.mock('undici', () => ({
 const RESET_BASE =
   'https://external-tenant.ciamlogin.com/external-tenant.onmicrosoft.com/resetpassword/v1.0/'
 
+function restoreEnv(name, value) {
+  if (value === undefined) {
+    delete process.env[name]
+  } else {
+    process.env[name] = value
+  }
+}
+
 describe('#post', () => {
   let originalFetch
   let originalHttpProxy
+  let originalCdpHttpProxy
+  let originalCdpHttpsProxy
+  let originalHttpsProxy
+  let originalHttpProxyEnv
 
   beforeEach(() => {
     originalFetch = globalThis.fetch
     originalHttpProxy = config.get('httpProxy')
+    originalCdpHttpProxy = process.env.CDP_HTTP_PROXY
+    originalCdpHttpsProxy = process.env.CDP_HTTPS_PROXY
+    originalHttpsProxy = process.env.HTTPS_PROXY
+    originalHttpProxyEnv = process.env.HTTP_PROXY
+    config.set('httpProxy', null)
+    delete process.env.CDP_HTTP_PROXY
+    delete process.env.CDP_HTTPS_PROXY
+    delete process.env.HTTPS_PROXY
+    delete process.env.HTTP_PROXY
     mockUndiciFetch.mockReset()
     vi.spyOn(entraLogger, 'info').mockImplementation(() => {})
     vi.spyOn(entraLogger, 'warn').mockImplementation(() => {})
@@ -28,6 +49,10 @@ describe('#post', () => {
   afterEach(() => {
     globalThis.fetch = originalFetch
     config.set('httpProxy', originalHttpProxy)
+    restoreEnv('CDP_HTTP_PROXY', originalCdpHttpProxy)
+    restoreEnv('CDP_HTTPS_PROXY', originalCdpHttpsProxy)
+    restoreEnv('HTTPS_PROXY', originalHttpsProxy)
+    restoreEnv('HTTP_PROXY', originalHttpProxyEnv)
     vi.restoreAllMocks()
   })
 
@@ -150,6 +175,20 @@ describe('#post', () => {
       proxyProtocol: 'http:',
       event: 'request_started'
     })
+  })
+
+  test('Uses CDP HTTPS proxy environment fallback', async () => {
+    config.set('httpProxy', null)
+    process.env.CDP_HTTPS_PROXY = 'http://cdp-proxy.test:3128'
+    mockUndiciFetch.mockResolvedValue(
+      Response.json({ challenge_type: 'password' })
+    )
+
+    await post('challenge', { continuation_token: 'ct' })
+
+    expect(mockUndiciFetch).toHaveBeenCalledOnce()
+    const [, init] = mockUndiciFetch.mock.calls[0]
+    expect(init.dispatcher).toEqual({ isProxyAgent: true })
   })
 
   test('Logs an invalid proxy URL safely', async () => {

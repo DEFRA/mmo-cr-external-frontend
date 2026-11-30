@@ -43,12 +43,23 @@ export class EntraSignInError extends Error {
 }
 
 function proxyDispatcher() {
-  const proxyUrl = config.get('httpProxy')
+  const proxyUrl = effectiveProxyUrl()
   return proxyUrl ? new ProxyAgent({ uri: proxyUrl }) : undefined
 }
 
+function effectiveProxyUrl() {
+  return (
+    config.get('httpProxy') ||
+    process.env.CDP_HTTPS_PROXY ||
+    process.env.HTTPS_PROXY ||
+    process.env.CDP_HTTP_PROXY ||
+    process.env.HTTP_PROXY ||
+    null
+  )
+}
+
 function proxyDetails() {
-  const proxyUrl = config.get('httpProxy')
+  const proxyUrl = effectiveProxyUrl()
   if (!proxyUrl) {
     return { proxyConfigured: false }
   }
