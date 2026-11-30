@@ -134,69 +134,91 @@ function classifyError(body) {
   return signInFailure.unavailable
 }
 
+function requestContext(path, fields, base, stepPrefix) {
+  const name = `${stepPrefix}${path}`
+  const step = fields.grant_type ? `${name}:${fields.grant_type}` : name
+  const url = `${base}${path}`
+  return { step, url }
+}
+
+function logRequestStarted(step, url, fields) {
+  entraLogger.info(
+    {
+      entra: traceFields(step, {
+        url,
+        requestFields: Object.keys(fields),
+        event: 'request_started'
+      })
+    },
+    `Entra ${step} request started`
+  )
+}
+
+async function sendRequest(url, fields) {
+  const dispatcher = proxyDispatcher()
+  const requestFetch = dispatcher ? undiciFetch : globalThis.fetch
+  return requestFetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json'
+    },
+    ...(dispatcher ? { dispatcher } : {}),
+    body: new URLSearchParams({
+      client_id: entraSettings().clientId,
+      ...fields
+    }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  })
+}
+
+function logNetworkError({ step, url, fields, startedAt, error }) {
+  const causeCode = error?.cause?.code ?? null
+  const causeMessage =
+    error?.cause?.message ?? error?.message ?? 'Unknown network error'
+  entraLogger.error(
+    {
+      entra: {
+        ...traceFields(step),
+        url,
+        requestFields: Object.keys(fields),
+        durationMs: Date.now() - startedAt,
+        event: 'network_error',
+        errorName: error?.name,
+        causeCode,
+        causeMessage
+      }
+    },
+    `Entra ${step} request failed to reach Entra`
+  )
+  return { causeCode, causeMessage }
+}
+
+function unavailableError(error, cause) {
+  return new EntraSignInError(signInFailure.unavailable, {
+    error: 'network_error',
+    suberror: cause.causeCode ?? error?.name ?? 'unknown',
+    causeCode: cause.causeCode,
+    causeMessage: cause.causeMessage
+  })
+}
+
 /** POSTs a form to an Entra native-auth or token endpoint and returns the JSON body. */
 export async function post(
   path,
   fields,
   { base = authorityBase(), stepPrefix = '' } = {}
 ) {
-  const name = `${stepPrefix}${path}`
-  const step = fields.grant_type ? `${name}:${fields.grant_type}` : name
-  const url = `${base}${path}`
+  const { step, url } = requestContext(path, fields, base, stepPrefix)
   const startedAt = Date.now()
   let response
   try {
-    const dispatcher = proxyDispatcher()
-    const requestFetch = dispatcher ? undiciFetch : globalThis.fetch
-    entraLogger.info(
-      {
-        entra: traceFields(step, {
-          url,
-          requestFields: Object.keys(fields),
-          event: 'request_started'
-        })
-      },
-      `Entra ${step} request started`
-    )
-    response = await requestFetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json'
-      },
-      ...(dispatcher ? { dispatcher } : {}),
-      body: new URLSearchParams({
-        client_id: entraSettings().clientId,
-        ...fields
-      }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-    })
+    logRequestStarted(step, url, fields)
+    response = await sendRequest(url, fields)
   } catch (error) {
-    const causeCode = error?.cause?.code ?? null
-    const causeMessage =
-      error?.cause?.message ?? error?.message ?? 'Unknown network error'
-    entraLogger.error(
-      {
-        entra: {
-          ...traceFields(step),
-          url,
-          requestFields: Object.keys(fields),
-          durationMs: Date.now() - startedAt,
-          event: 'network_error',
-          errorName: error?.name,
-          causeCode,
-          causeMessage
-        }
-      },
-      `Entra ${step} request failed to reach Entra`
-    )
-    throw new EntraSignInError(signInFailure.unavailable, {
-      error: 'network_error',
-      suberror: causeCode ?? error?.name ?? 'unknown',
-      causeCode,
-      causeMessage
-    })
+    const cause = logNetworkError({ step, url, fields, startedAt, error })
+    throw unavailableError(error, cause)
   }
 
   const body = await response.json().catch(() => null)
