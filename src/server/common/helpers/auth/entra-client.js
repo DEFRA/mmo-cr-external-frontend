@@ -103,11 +103,7 @@ function transportCauseChain(error) {
   const chain = []
   let cause = error
 
-  for (
-    let depth = 0;
-    cause && depth < MAX_CAUSE_CHAIN_DEPTH;
-    depth += 1
-  ) {
+  for (let depth = 0; cause && depth < MAX_CAUSE_CHAIN_DEPTH; depth += 1) {
     chain.push({
       name: cause.name ?? null,
       code: cause.code ?? null,
