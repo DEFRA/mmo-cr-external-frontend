@@ -1,5 +1,6 @@
 import { load } from 'cheerio'
 import { createServer } from '#/server/server.js'
+import { signedInCookie } from '#/test-helpers/authentication.js'
 
 describe('Add skipper journey', () => {
   let server
@@ -10,9 +11,8 @@ describe('Add skipper journey', () => {
   afterAll(async () => {
     await server.stop({ timeout: 0 })
   })
-  async function cookie() {
-    const response = await server.inject({ method: 'POST', url: '/sign-in' })
-    return response.headers['set-cookie'][0].split(';')[0]
+  function cookie() {
+    return signedInCookie(server)
   }
 
   test('Should render the decision page and validate a missing answer', async () => {

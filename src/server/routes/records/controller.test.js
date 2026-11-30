@@ -26,7 +26,6 @@ describe('API-backed catch record listing', () => {
       ...original,
       enabled: false,
       serviceUrl: 'https://catch-recording.test',
-      token: 'test-token',
       environment: 'test'
     })
     items = [canonicalCatchRecord()]
@@ -290,7 +289,8 @@ describe('API-backed catch record listing', () => {
     expect(load(response.result)('tbody').text()).toContain('Not entered')
   })
 
-  test.each([401, 403, 503])(
+  // A 401 signs the user out instead; see sign-in/entra.test.js.
+  test.each([403, 503])(
     'Should surface API errors %s without fixture fallback',
     async (status) => {
       fetchMock.mockResolvedValue({ status })
@@ -371,7 +371,7 @@ describe('API-backed catch record listing', () => {
   })
 
   test('Should require service configuration even with journey integration disabled', async () => {
-    config.set('catchRecording.token', null)
+    config.set('catchRecording.serviceUrl', null)
     expect((await server.inject('/records')).statusCode).toBe(503)
     expect(fetchMock).not.toHaveBeenCalled()
   })

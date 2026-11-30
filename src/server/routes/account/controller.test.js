@@ -7,6 +7,10 @@ import {
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import {
+  signedInCookie as testUserCookie,
+  signedOut
+} from '#/test-helpers/authentication.js'
+import {
   mockSpeciesReferenceData,
   restoreSpeciesReferenceDataMock
 } from '#/test-helpers/mock-species-reference-data.js'
@@ -42,15 +46,15 @@ describe('#accountController', () => {
     await server.stop({ timeout: 0 })
   })
 
-  async function signedInCookie() {
-    const response = await server.inject({ method: 'POST', url: '/sign-in' })
-    return response.headers['set-cookie'][0].split(';')[0]
+  function signedInCookie() {
+    return testUserCookie(server)
   }
 
   test('Should redirect a signed-out request to sign in', async () => {
     const { statusCode, headers } = await server.inject({
       method: 'GET',
-      url: '/account'
+      url: '/account',
+      headers: signedOut
     })
 
     expect(statusCode).toBe(302)
@@ -210,7 +214,8 @@ describe('#accountController', () => {
   test('Should render no header navigation when signed out', async () => {
     const { result } = await server.inject({
       method: 'GET',
-      url: '/sign-in'
+      url: '/sign-in',
+      headers: signedOut
     })
     const $ = load(result)
 

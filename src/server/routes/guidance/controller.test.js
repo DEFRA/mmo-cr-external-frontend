@@ -2,6 +2,7 @@ import { load } from 'cheerio'
 
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { signedOut } from '#/test-helpers/authentication.js'
 
 describe('#guidanceController', () => {
   let server
@@ -107,7 +108,8 @@ describe('#guidanceController', () => {
     beforeAll(async () => {
       const { result } = await server.inject({
         method: 'GET',
-        url: '/'
+        url: '/',
+        headers: signedOut
       })
       $ = load(result)
     })
@@ -177,11 +179,11 @@ describe('#guidanceController', () => {
       expect($('.govuk-phase-banner').text()).toContain('Beta')
     })
 
-    test('Should render Home, Your account and Sign out in the header', () => {
-      const $navigation = $('.govuk-service-navigation__list')
-      expect($navigation.text()).toContain('Home')
-      expect($navigation.text()).toContain('Your account')
-      expect($navigation.text()).toContain('Sign out')
+    test('Should NOT render Home, Your account or Sign out in the header when signed out', () => {
+      const navigation = $('.govuk-service-navigation').text()
+      expect(navigation).not.toContain('Home')
+      expect(navigation).not.toContain('Your account')
+      expect(navigation).not.toContain('Sign out')
     })
   })
 

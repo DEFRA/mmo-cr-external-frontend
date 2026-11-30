@@ -1819,7 +1819,7 @@ describe('Live catch records and section persistence', () => {
         )
         expect($('.app-autocomplete__arrow')).toHaveLength(1)
         expect($('.govuk-button').text().trim()).toBe('Save and continue')
-        expect($('form').attr('action')).toBe(path)
+        expect($('main form').attr('action')).toBe(path)
       }
       expect(
         fetchMock.mock.calls.every(([, options]) => options.method === 'GET')
@@ -2077,7 +2077,7 @@ describe('Live catch records and section persistence', () => {
         load(screen.result)('a.govuk-link:contains("Add port")').attr('href')
       ).toBe(href)
       const search = await call('GET', href)
-      expect(load(search.result)('form').attr('action')).toBe(href)
+      expect(load(search.result)('main form').attr('action')).toBe(href)
       const saved = await call('POST', href, { port: 'Second port' })
       expect(saved.statusCode).toBe(303)
       expect(saved.headers.location).toBe('/check-answers')

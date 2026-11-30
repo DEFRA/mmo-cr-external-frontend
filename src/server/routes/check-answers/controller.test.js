@@ -213,7 +213,7 @@ describe('#checkAnswersController', () => {
     expect($('main').text()).not.toContain('Record status and progress')
     expect($('main').text()).not.toContain('This is a preliminary check.')
     expect($('h1').text()).toContain('Check your details')
-    expect($('form[method="post"]')).toHaveLength(1)
+    expect($('main form[method="post"]')).toHaveLength(1)
     expect(
       globalThis.fetch.mock.calls.some(([url]) =>
         url.endsWith(`/v1/catch-records/${CREATED_DRAFT.id}`)

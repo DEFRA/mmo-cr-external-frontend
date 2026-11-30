@@ -1,0 +1,161 @@
+import { createLogger } from '#/server/common/helpers/logging/logger.js'
+import { authorityBase, entraSettings } from './entra-config.js'
+
+export const entraLogger = createLogger().child({ component: 'entra-auth' })
+
+const REQUEST_TIMEOUT_MS = 10000
+const SECRET_RESPONSE_FIELDS = new Set([
+  'continuation_token',
+  'access_token',
+  'refresh_token',
+  'id_token'
+])
+const BROWSER_REQUIRED_SUBERRORS = new Set([
+  'mfa_required',
+  'registration_required'
+])
+
+/** Outcomes the sign-in screens react to; every other failure is `unavailable`. */
+export const signInFailure = {
+  invalidCredentials: 'invalid_credentials',
+  invalidCode: 'invalid_code',
+  tooManyCodeAttempts: 'too_many_code_attempts',
+  expired: 'expired',
+  browserRequired: 'browser_required',
+  unsupported: 'unsupported',
+  cancelled: 'cancelled',
+  unavailable: 'unavailable'
+}
+
+export class EntraSignInError extends Error {
+  constructor(reason, detail) {
+    super(`Entra sign-in failed: ${reason}`)
+    this.name = 'EntraSignInError'
+    this.reason = reason
+    this.errorCode = detail?.error
+    this.subError = detail?.suberror
+  }
+}
+
+function redactedBody(body) {
+  if (!body || typeof body !== 'object') {
+    return null
+  }
+  return Object.fromEntries(
+    Object.entries(body).map(([key, value]) => [
+      key,
+      SECRET_RESPONSE_FIELDS.has(key) ? '[redacted]' : value
+    ])
+  )
+}
+
+// Logs Entra's whole response with tokens redacted; request values (email, password, code) are never logged.
+function logEntraResponse({ step, url, fields, response, body, durationMs }) {
+  const entra = {
+    step,
+    url,
+    requestFields: Object.keys(fields),
+    status: response.status,
+    durationMs,
+    contentType: response.headers.get('content-type'),
+    response: redactedBody(body)
+  }
+
+  if (response.ok && body && body.challenge_type !== 'redirect') {
+    entraLogger.info({ entra }, `Entra ${step} succeeded`)
+  } else if (body?.error || body?.challenge_type === 'redirect') {
+    entraLogger.warn(
+      { entra },
+      `Entra ${step} returned ${body.error ?? 'redirect'}`
+    )
+  } else {
+    entraLogger.error(
+      { entra },
+      `Entra ${step} returned an unexpected response`
+    )
+  }
+}
+
+function classifyError(body) {
+  if (body?.error === 'expired_token') {
+    return signInFailure.expired
+  }
+  // Both mean "wrong email or password"; kept identical to avoid revealing which accounts exist.
+  if (
+    body?.error === 'user_not_found' ||
+    (body?.error === 'invalid_grant' && !body.suberror)
+  ) {
+    return signInFailure.invalidCredentials
+  }
+  if (body?.suberror === 'invalid_oob_value') {
+    return signInFailure.invalidCode
+  }
+  if (BROWSER_REQUIRED_SUBERRORS.has(body?.suberror)) {
+    return signInFailure.browserRequired
+  }
+  return signInFailure.unavailable
+}
+
+/** POSTs a form to an Entra native-auth or token endpoint and returns the JSON body. */
+export async function post(
+  path,
+  fields,
+  { base = authorityBase(), stepPrefix = '' } = {}
+) {
+  const name = `${stepPrefix}${path}`
+  const step = fields.grant_type ? `${name}:${fields.grant_type}` : name
+  const url = `${base}${path}`
+  const startedAt = Date.now()
+  let response
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json'
+      },
+      body: new URLSearchParams({
+        client_id: entraSettings().clientId,
+        ...fields
+      }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    })
+  } catch (error) {
+    entraLogger.error(
+      {
+        entra: {
+          step,
+          url,
+          requestFields: Object.keys(fields),
+          durationMs: Date.now() - startedAt,
+          errorName: error?.name,
+          causeCode: error?.cause?.code,
+          causeMessage: error?.cause?.message ?? error?.message
+        }
+      },
+      `Entra ${step} request failed to reach Entra`
+    )
+    throw new EntraSignInError(signInFailure.unavailable)
+  }
+
+  const body = await response.json().catch(() => null)
+  logEntraResponse({
+    step,
+    url,
+    fields,
+    response,
+    body,
+    durationMs: Date.now() - startedAt
+  })
+
+  if (body?.challenge_type === 'redirect') {
+    throw new EntraSignInError(signInFailure.browserRequired, body)
+  }
+
+  if (response.ok && body) {
+    return body
+  }
+
+  throw new EntraSignInError(classifyError(body), body)
+}

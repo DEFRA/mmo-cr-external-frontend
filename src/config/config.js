@@ -168,6 +168,52 @@ export const config = convict({
       }
     }
   },
+  authentication: {
+    entra: {
+      tenantSubdomain: {
+        doc: 'Entra External ID tenant subdomain, e.g. <subdomain>.ciamlogin.com',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_TENANT_SUBDOMAIN'
+      },
+      clientId: {
+        doc: 'Application (client) ID of the public client registration with native authentication enabled',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_CLIENT_ID'
+      },
+      tenantId: {
+        doc: 'Optional directory (tenant) ID; when set, ID tokens from any other tenant are rejected',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_TENANT_ID'
+      },
+      redirectUri: {
+        doc: 'Optional browser fallback callback (must end in /auth/callback); fallback is off when unset',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_REDIRECT_URI'
+      },
+      postLogoutRedirectUri: {
+        doc: 'Optional post-logout return URL (must end in /signed-out) for browser fallback sessions',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_POST_LOGOUT_REDIRECT_URI'
+      },
+      apiScopes: {
+        doc: 'Optional space-separated backend API scopes; when set, access tokens are kept server-side and refreshed',
+        format: String,
+        nullable: true,
+        default: null,
+        env: 'ENTRA_API_SCOPES'
+      }
+    }
+  },
   redis: {
     host: {
       doc: 'Redis cache host',
@@ -247,14 +293,6 @@ export const config = convict({
       default: null,
       env: 'CATCH_RECORDING_SERVICE_URL'
     },
-    token: {
-      doc: 'Dev/mock caller token only; real user authentication is not yet integrated',
-      format: String,
-      nullable: true,
-      sensitive: true,
-      default: null,
-      env: 'CATCH_RECORDING_SERVICE_TOKEN'
-    },
     timeoutMs: {
       doc: 'Maximum time in milliseconds for a Catch Recording request',
       format: 'nat',
@@ -262,7 +300,7 @@ export const config = convict({
       env: 'CATCH_RECORDING_SERVICE_TIMEOUT_MS'
     },
     environment: {
-      doc: 'Deployment environment; mock caller tokens are permitted only in local, dev and test',
+      doc: 'Deployment environment; client errors are also logged in dev and test',
       format: String,
       default: 'local',
       env: 'ENVIRONMENT'

@@ -2,6 +2,7 @@ import { load } from 'cheerio'
 
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { signedInCookie, signedOut } from '#/test-helpers/authentication.js'
 
 describe('#privacyNoticeController', () => {
   let server
@@ -38,8 +39,7 @@ describe('#privacyNoticeController', () => {
   })
 
   test('Should show account navigation when signed in', async () => {
-    const signIn = await server.inject({ method: 'POST', url: '/sign-in' })
-    const cookie = signIn.headers['set-cookie'][0].split(';')[0]
+    const cookie = await signedInCookie(server)
     const response = await server.inject({
       url: '/privacy-notice',
       headers: { cookie }
@@ -54,7 +54,10 @@ describe('#privacyNoticeController', () => {
   })
 
   test('Should not offer account navigation when signed out', async () => {
-    const response = await server.inject('/privacy-notice')
+    const response = await server.inject({
+      url: '/privacy-notice',
+      headers: signedOut
+    })
     const $ = load(response.result)
 
     expect($('.govuk-service-navigation a[href="/account"]')).toHaveLength(0)

@@ -2,6 +2,7 @@ import { load } from 'cheerio'
 
 import { config } from '#/config/config.js'
 import { createServer } from '#/server/server.js'
+import { signedOut } from '#/test-helpers/authentication.js'
 
 describe('Cookies page', () => {
   let server
@@ -16,7 +17,10 @@ describe('Cookies page', () => {
   })
 
   test('Should describe the configured essential session cookie without signing in', async () => {
-    const response = await server.inject('/cookies')
+    const response = await server.inject({
+      url: '/cookies',
+      headers: signedOut
+    })
     const $ = load(response.result)
 
     expect(response.statusCode).toBe(200)

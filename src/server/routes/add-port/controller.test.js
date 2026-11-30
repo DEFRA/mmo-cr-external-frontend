@@ -8,6 +8,7 @@ import {
 } from '#/test-helpers/mock-species-reference-data.js'
 import { mockPortsReferenceData } from '#/test-helpers/mock-ports-reference-data.js'
 import { mockGearsReferenceData } from '#/test-helpers/mock-gears-reference-data.js'
+import { signedInCookie } from '#/test-helpers/authentication.js'
 
 beforeEach(() => {
   mockSpeciesReferenceData()
@@ -96,7 +97,7 @@ describe('#addPortController', () => {
     expect(
       $('[data-testid="app-page-navigation-back-link"]').attr('href')
     ).toBe('/account')
-    expect($('form').attr('action')).toBe(
+    expect($('main form').attr('action')).toBe(
       '/add-port?for=departure&return=/account'
     )
   })
@@ -261,11 +262,7 @@ describe('#addPortSubmitController', () => {
   })
 
   test('Should show a newly added port on the account page and its Remove port checkboxes', async () => {
-    const signInResponse = await server.inject({
-      method: 'POST',
-      url: '/sign-in'
-    })
-    const signInCookie = signInResponse.headers['set-cookie'][0].split(';')[0]
+    const signInCookie = await signedInCookie(server)
 
     const response = await server.inject({
       method: 'POST',
@@ -313,14 +310,13 @@ describe('#addPortSubmitController', () => {
     )
     expect($('#port').attr('aria-describedby')).toContain('port-error')
     expect($('#port').val()).toBe('Hastings')
-    expect($('form').attr('action')).toBe(
+    expect($('main form').attr('action')).toBe(
       '/add-port?for=departure&return=/account'
     )
   })
 
   test('Should show an informative duplicate error and keep Plymouth listed once on Account', async () => {
-    const signIn = await server.inject({ method: 'POST', url: '/sign-in' })
-    const signInCookie = signIn.headers['set-cookie'][0].split(';')[0]
+    const signInCookie = await signedInCookie(server)
     const saved = await server.inject({
       method: 'POST',
       url: '/add-port?for=departure&return=/account',
@@ -394,7 +390,7 @@ describe('#addPortSubmitController', () => {
       expect($('#port-error').text()).toContain(
         'Plymouth is already saved in your favourites'
       )
-      expect($('form').attr('action')).toBe(url)
+      expect($('main form').attr('action')).toBe(url)
 
       const selection = await server.inject({
         method: 'GET',

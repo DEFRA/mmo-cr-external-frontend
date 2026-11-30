@@ -94,30 +94,27 @@ npm install
 
 ### Microsoft Entra sign-in
 
-The application uses Microsoft Entra External ID for web sign-in in production.
-Register a separate web application for this frontend; do not reuse the iOS PoC
-registration. Configure its web redirect URIs to include the exact callback and
-post-logout URLs used below. The app uses the authorization-code flow with PKCE
-and keeps its client credential on the server.
-
-Configure these environment variables for local Entra testing and in the
-deployment secret store:
+The application always uses Microsoft Entra External ID native authentication:
+users enter their email and password in the service's own sign-in form and the
+server calls Entra as a public client, so there is no client secret. There is no
+simulated sign-in, so every environment, including local development, needs
+these settings:
 
 ```text
-AUTHENTICATION_MODE=entra
 ENTRA_TENANT_SUBDOMAIN=<external-tenant-subdomain>
 ENTRA_CLIENT_ID=<web-app-client-id>
-ENTRA_CLIENT_SECRET=<server-side-web-app-secret>
+ENTRA_API_SCOPES=<catch-recording-api-scope>
+# Optional
+ENTRA_TENANT_ID=<tenant-guid>
 ENTRA_REDIRECT_URI=https://<frontend-host>/auth/callback
 ENTRA_POST_LOGOUT_REDIRECT_URI=https://<frontend-host>/signed-out
 ```
 
-Never commit `ENTRA_CLIENT_SECRET` or put it in browser code. The local development and test default is `AUTHENTICATION_MODE=mock`;
-production and other deployment environments default to Entra and refuse to
-start with mock authentication or incomplete Entra configuration. The
-Entra-hosted sign-in journey handles password entry,
-verification and password reset. The frontend stores only the signed-in flag and
-basic account display details in its server-side session, not tokens.
+The server refuses to start with missing or invalid Entra settings.
+`ENTRA_REDIRECT_URI` enables the browser fallback for sign-ins the form cannot
+complete, such as MFA. Catch Recording requests are sent with the signed-in
+user's access token. The frontend keeps the signed-in flag, basic account
+details and the user's API tokens in its server-side session.
 
 ### Git hooks
 
@@ -304,21 +301,16 @@ species details remain in their existing sections.
 | ------------------------------------ | ------------------------------------------------------------------------------------------------- | ------- |
 | `CATCH_RECORDING_SERVICE_URL`        | Service base URL, including any gateway path prefix                                               | Unset   |
 | `CATCH_RECORDING_ENABLED`            | Enable live details, section persistence, lifecycle actions and downloads; listing is always live | `false` |
-| `CATCH_RECORDING_SERVICE_TOKEN`      | Separately configured dev/mock caller bearer token; not the Reference Data Service credential     | Unset   |
 | `CATCH_RECORDING_SERVICE_TIMEOUT_MS` | Request timeout, including response reading                                                       | `5000`  |
-| `ENVIRONMENT`                        | Deployment environment; mock authentication is allowed only in `local`, `dev` and `test`          | `local` |
+| `ENVIRONMENT`                        | Deployment environment; client errors are also logged in `dev` and `test`                         | `local` |
 
 For the development gateway, use
 `https://mmo-cr-catch-recording-service.api.dev.cdp-int.defra.cloud/catch-recording-service`
-as the base URL. Supply the approved mock caller token through the environment/secret mechanism,
-never through browser code or a committed file. Docker Compose passes these settings to the
-frontend container. The frontend server must have network and TLS access to the gateway.
+as the base URL. Docker Compose passes these settings to the frontend container. The
+frontend server must have network and TLS access to the gateway.
 
-This is **dev/mock integration only**, not real user authentication. The simulated sign-in
-does not issue user tokens. A shared mock token is not per-user identity or record isolation.
-Deployments must set `ENVIRONMENT` accurately; other environments
-reject mock-authenticated draft creation. Real per-user authentication is required before
-production integration.
+Every Catch Recording request carries the signed-in user's Entra access token. If the
+service rejects it with HTTP 401, the user is signed out and asked to sign in again.
 
 The selection page prepares a stable idempotency key in the session. Failed creation retains
 that key and its vessel so a retry can recover the same draft instead of creating duplicates.
@@ -553,9 +545,8 @@ Writes require a vessel but do not require a catch record.
 
 **Favourites and skippers are vessel-owned, not private user preferences.**
 The backend enforces access; authorized users of the same vessel share its saved
-lists, including across sign-out and browser sessions. The existing server-side
-authentication settings are unchanged; simulated sign-in is not production
-identity or a new source of vessel authorization. No backend changes are required.
+lists, including across sign-out and browser sessions. Entra sign-in is not a new
+source of vessel authorization. No backend changes are required.
 `vesselFavourites` is only a vessel-keyed frontend cache refreshed from backend
 GETs, not the durable source of truth.
 

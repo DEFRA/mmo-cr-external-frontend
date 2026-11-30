@@ -9,6 +9,7 @@ import { config } from '#/config/config.js'
 
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { signedOut } from '#/test-helpers/authentication.js'
 import {
   mockVesselsReferenceData,
   restoreVesselsReferenceDataMock,
@@ -89,17 +90,15 @@ describe('#selectVesselController', () => {
     expect($('label').eq(1).text().trim()).toBe('SEA SPRAY')
   })
 
-  test('Should display Home, Your account, and Sign out navigation links', async () => {
-    const { result } = await server.inject({
+  test('Should send a signed-out user to sign in', async () => {
+    const { statusCode, headers } = await server.inject({
       method: 'GET',
-      url: '/select-vessel'
+      url: '/select-vessel',
+      headers: signedOut
     })
-    const $ = load(result)
-    const navigation = $('.govuk-service-navigation').text()
 
-    expect(navigation).toContain('Home')
-    expect(navigation).toContain('Your account')
-    expect(navigation).toContain('Sign out')
+    expect(statusCode).toBe(302)
+    expect(headers.location).toBe('/sign-in')
   })
 
   test('Should render the Save and continue button', async () => {
@@ -276,7 +275,7 @@ describe('#selectVesselSubmitController', () => {
   })
 
   test('Should not redirect or store a draft when the service is unconfigured', async () => {
-    config.set('catchRecording.token', null)
+    config.set('catchRecording.serviceUrl', null)
     const response = await server.inject({
       method: 'POST',
       url: '/select-vessel',

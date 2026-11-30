@@ -1,5 +1,6 @@
 import { load } from 'cheerio'
 import { createServer } from '#/server/server.js'
+import { signedInCookie, signedOut } from '#/test-helpers/authentication.js'
 import {
   mockPortsReferenceData,
   restorePortsReferenceDataMock
@@ -50,11 +51,7 @@ describe('#signOutController', () => {
   })
 
   test('Should clear the signed-in flag so Account is guarded again', async () => {
-    const signInResponse = await server.inject({
-      method: 'POST',
-      url: '/sign-in'
-    })
-    const cookie = signInResponse.headers['set-cookie'][0].split(';')[0]
+    const cookie = await signedInCookie(server)
 
     const signOutResponse = await server.inject({
       method: 'POST',
@@ -66,7 +63,7 @@ describe('#signOutController', () => {
     const { statusCode, headers } = await server.inject({
       method: 'GET',
       url: '/account',
-      headers: { cookie: signOutCookie }
+      headers: { cookie: signOutCookie, ...signedOut }
     })
 
     expect(statusCode).toBe(302)
@@ -122,7 +119,8 @@ describe('#signOutController', () => {
   test('Should show the signed-out confirmation with feedback and a Sign in button', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
-      url: '/signed-out'
+      url: '/signed-out',
+      headers: signedOut
     })
     const $ = load(result)
 
@@ -140,24 +138,23 @@ describe('#signOutController', () => {
   })
 
   test('Should allow signing in again after following the sign-out confirmation', async () => {
-    const signedIn = await server.inject({ method: 'POST', url: '/sign-in' })
-    let cookie = signedIn.headers['set-cookie'][0].split(';')[0]
-    const signedOut = await server.inject({
+    let cookie = await signedInCookie(server)
+    const signOutResponse = await server.inject({
       method: 'POST',
       url: '/sign-out',
       headers: { cookie }
     })
-    cookie = signedOut.headers['set-cookie'][0].split(';')[0]
+    cookie = signOutResponse.headers['set-cookie'][0].split(';')[0]
     const confirmation = await server.inject({
       method: 'GET',
-      url: signedOut.headers.location,
-      headers: { cookie }
+      url: signOutResponse.headers.location,
+      headers: { cookie, ...signedOut }
     })
     const signInHref = load(confirmation.result)('.govuk-button').attr('href')
     const signInPage = await server.inject({
       method: 'GET',
       url: signInHref,
-      headers: { cookie }
+      headers: { cookie, ...signedOut }
     })
 
     expect(signInPage.statusCode).toBe(200)
