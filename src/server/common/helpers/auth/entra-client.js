@@ -1,4 +1,7 @@
 import { createLogger } from '#/server/common/helpers/logging/logger.js'
+import { config } from '#/config/config.js'
+import { fetch as undiciFetch, ProxyAgent } from 'undici'
+import { getTraceId } from '@defra/hapi-tracing'
 import { authorityBase, entraSettings } from './entra-config.js'
 
 export const entraLogger = createLogger().child({ component: 'entra-auth' })
@@ -34,6 +37,40 @@ export class EntraSignInError extends Error {
     this.reason = reason
     this.errorCode = detail?.error
     this.subError = detail?.suberror
+    this.causeCode = detail?.causeCode
+    this.causeMessage = detail?.causeMessage
+  }
+}
+
+function proxyDispatcher() {
+  const proxyUrl = config.get('httpProxy')
+  return proxyUrl ? new ProxyAgent({ uri: proxyUrl }) : undefined
+}
+
+function proxyDetails() {
+  const proxyUrl = config.get('httpProxy')
+  if (!proxyUrl) {
+    return { proxyConfigured: false }
+  }
+
+  try {
+    const proxy = new URL(proxyUrl)
+    return {
+      proxyConfigured: true,
+      proxyHost: proxy.host,
+      proxyProtocol: proxy.protocol
+    }
+  } catch {
+    return { proxyConfigured: true, proxyUrlValid: false }
+  }
+}
+
+function traceFields(step, extra = {}) {
+  return {
+    traceId: getTraceId() ?? null,
+    step,
+    ...proxyDetails(),
+    ...extra
   }
 }
 
@@ -52,11 +89,12 @@ function redactedBody(body) {
 // Logs Entra's whole response with tokens redacted; request values (email, password, code) are never logged.
 function logEntraResponse({ step, url, fields, response, body, durationMs }) {
   const entra = {
-    step,
+    ...traceFields(step),
     url,
     requestFields: Object.keys(fields),
     status: response.status,
     durationMs,
+    event: 'response_received',
     contentType: response.headers.get('content-type'),
     response: redactedBody(body)
   }
@@ -96,47 +134,91 @@ function classifyError(body) {
   return signInFailure.unavailable
 }
 
+function requestContext(path, fields, base, stepPrefix) {
+  const name = `${stepPrefix}${path}`
+  const step = fields.grant_type ? `${name}:${fields.grant_type}` : name
+  const url = `${base}${path}`
+  return { step, url }
+}
+
+function logRequestStarted(step, url, fields) {
+  entraLogger.info(
+    {
+      entra: traceFields(step, {
+        url,
+        requestFields: Object.keys(fields),
+        event: 'request_started'
+      })
+    },
+    `Entra ${step} request started`
+  )
+}
+
+async function sendRequest(url, fields) {
+  const dispatcher = proxyDispatcher()
+  const requestFetch = dispatcher ? undiciFetch : globalThis.fetch
+  return requestFetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json'
+    },
+    ...(dispatcher ? { dispatcher } : {}),
+    body: new URLSearchParams({
+      client_id: entraSettings().clientId,
+      ...fields
+    }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  })
+}
+
+function logNetworkError({ step, url, fields, startedAt, error }) {
+  const causeCode = error?.cause?.code ?? null
+  const causeMessage =
+    error?.cause?.message ?? error?.message ?? 'Unknown network error'
+  entraLogger.error(
+    {
+      entra: {
+        ...traceFields(step),
+        url,
+        requestFields: Object.keys(fields),
+        durationMs: Date.now() - startedAt,
+        event: 'network_error',
+        errorName: error?.name,
+        causeCode,
+        causeMessage
+      }
+    },
+    `Entra ${step} request failed to reach Entra`
+  )
+  return { causeCode, causeMessage }
+}
+
+function unavailableError(error, cause) {
+  return new EntraSignInError(signInFailure.unavailable, {
+    error: 'network_error',
+    suberror: cause.causeCode ?? error?.name ?? 'unknown',
+    causeCode: cause.causeCode,
+    causeMessage: cause.causeMessage
+  })
+}
+
 /** POSTs a form to an Entra native-auth or token endpoint and returns the JSON body. */
 export async function post(
   path,
   fields,
   { base = authorityBase(), stepPrefix = '' } = {}
 ) {
-  const name = `${stepPrefix}${path}`
-  const step = fields.grant_type ? `${name}:${fields.grant_type}` : name
-  const url = `${base}${path}`
+  const { step, url } = requestContext(path, fields, base, stepPrefix)
   const startedAt = Date.now()
   let response
   try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json'
-      },
-      body: new URLSearchParams({
-        client_id: entraSettings().clientId,
-        ...fields
-      }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-    })
+    logRequestStarted(step, url, fields)
+    response = await sendRequest(url, fields)
   } catch (error) {
-    entraLogger.error(
-      {
-        entra: {
-          step,
-          url,
-          requestFields: Object.keys(fields),
-          durationMs: Date.now() - startedAt,
-          errorName: error?.name,
-          causeCode: error?.cause?.code,
-          causeMessage: error?.cause?.message ?? error?.message
-        }
-      },
-      `Entra ${step} request failed to reach Entra`
-    )
-    throw new EntraSignInError(signInFailure.unavailable)
+    const cause = logNetworkError({ step, url, fields, startedAt, error })
+    throw unavailableError(error, cause)
   }
 
   const body = await response.json().catch(() => null)

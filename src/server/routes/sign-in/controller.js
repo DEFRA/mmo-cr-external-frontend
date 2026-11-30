@@ -112,7 +112,9 @@ function logFailure(request, error, message) {
   const fields = {
     reason: error?.reason,
     errorCode: error?.errorCode,
-    subError: error?.subError
+    subError: error?.subError,
+    causeCode: error?.causeCode,
+    causeMessage: error?.causeMessage
   }
 
   if (error?.reason === signInFailure.unavailable) {
