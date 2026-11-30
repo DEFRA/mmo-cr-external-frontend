@@ -1,4 +1,7 @@
 import { createLogger } from '#/server/common/helpers/logging/logger.js'
+import { config } from '#/config/config.js'
+import { fetch as undiciFetch, ProxyAgent } from 'undici'
+import { getTraceId } from '@defra/hapi-tracing'
 import { authorityBase, entraSettings } from './entra-config.js'
 
 export const entraLogger = createLogger().child({ component: 'entra-auth' })
@@ -34,6 +37,40 @@ export class EntraSignInError extends Error {
     this.reason = reason
     this.errorCode = detail?.error
     this.subError = detail?.suberror
+    this.causeCode = detail?.causeCode
+    this.causeMessage = detail?.causeMessage
+  }
+}
+
+function proxyDispatcher() {
+  const proxyUrl = config.get('httpProxy')
+  return proxyUrl ? new ProxyAgent({ uri: proxyUrl }) : undefined
+}
+
+function proxyDetails() {
+  const proxyUrl = config.get('httpProxy')
+  if (!proxyUrl) {
+    return { proxyConfigured: false }
+  }
+
+  try {
+    const proxy = new URL(proxyUrl)
+    return {
+      proxyConfigured: true,
+      proxyHost: proxy.host,
+      proxyProtocol: proxy.protocol
+    }
+  } catch {
+    return { proxyConfigured: true, proxyUrlValid: false }
+  }
+}
+
+function traceFields(step, extra = {}) {
+  return {
+    traceId: getTraceId() ?? null,
+    step,
+    ...proxyDetails(),
+    ...extra
   }
 }
 
@@ -52,11 +89,12 @@ function redactedBody(body) {
 // Logs Entra's whole response with tokens redacted; request values (email, password, code) are never logged.
 function logEntraResponse({ step, url, fields, response, body, durationMs }) {
   const entra = {
-    step,
+    ...traceFields(step),
     url,
     requestFields: Object.keys(fields),
     status: response.status,
     durationMs,
+    event: 'response_received',
     contentType: response.headers.get('content-type'),
     response: redactedBody(body)
   }
@@ -108,12 +146,25 @@ export async function post(
   const startedAt = Date.now()
   let response
   try {
-    response = await fetch(url, {
+    const dispatcher = proxyDispatcher()
+    const requestFetch = dispatcher ? undiciFetch : globalThis.fetch
+    entraLogger.info(
+      {
+        entra: traceFields(step, {
+          url,
+          requestFields: Object.keys(fields),
+          event: 'request_started'
+        })
+      },
+      `Entra ${step} request started`
+    )
+    response = await requestFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         Accept: 'application/json'
       },
+      ...(dispatcher ? { dispatcher } : {}),
       body: new URLSearchParams({
         client_id: entraSettings().clientId,
         ...fields
@@ -122,21 +173,30 @@ export async function post(
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     })
   } catch (error) {
+    const causeCode = error?.cause?.code ?? null
+    const causeMessage =
+      error?.cause?.message ?? error?.message ?? 'Unknown network error'
     entraLogger.error(
       {
         entra: {
-          step,
+          ...traceFields(step),
           url,
           requestFields: Object.keys(fields),
           durationMs: Date.now() - startedAt,
+          event: 'network_error',
           errorName: error?.name,
-          causeCode: error?.cause?.code,
-          causeMessage: error?.cause?.message ?? error?.message
+          causeCode,
+          causeMessage
         }
       },
       `Entra ${step} request failed to reach Entra`
     )
-    throw new EntraSignInError(signInFailure.unavailable)
+    throw new EntraSignInError(signInFailure.unavailable, {
+      error: 'network_error',
+      suberror: causeCode ?? error?.name ?? 'unknown',
+      causeCode,
+      causeMessage
+    })
   }
 
   const body = await response.json().catch(() => null)

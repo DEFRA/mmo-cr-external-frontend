@@ -1,19 +1,23 @@
 import { entraLogger, post } from './entra-client.js'
+import { config } from '#/config/config.js'
 
 const RESET_BASE =
   'https://external-tenant.ciamlogin.com/external-tenant.onmicrosoft.com/resetpassword/v1.0/'
 
 describe('#post', () => {
   let originalFetch
+  let originalHttpProxy
 
   beforeEach(() => {
     originalFetch = globalThis.fetch
+    originalHttpProxy = config.get('httpProxy')
     vi.spyOn(entraLogger, 'info').mockImplementation(() => {})
     vi.spyOn(entraLogger, 'warn').mockImplementation(() => {})
   })
 
   afterEach(() => {
     globalThis.fetch = originalFetch
+    config.set('httpProxy', originalHttpProxy)
     vi.restoreAllMocks()
   })
 
@@ -35,7 +39,10 @@ describe('#post', () => {
       { base: RESET_BASE, stepPrefix: 'resetpassword:' }
     )
 
-    const [[logged, message]] = entraLogger.info.mock.calls
+    const successCall = entraLogger.info.mock.calls.find(
+      ([, message]) => message === 'Entra resetpassword:submit succeeded'
+    )
+    const [logged, message] = successCall
     expect(message).toBe('Entra resetpassword:submit succeeded')
     expect(logged.entra).toMatchObject({
       step: 'resetpassword:submit',
@@ -76,5 +83,40 @@ describe('#post', () => {
     const [[logged, message]] = entraLogger.warn.mock.calls
     expect(message).toBe('Entra resetpassword:submit returned invalid_grant')
     expect(logged.entra).toMatchObject({ status: 400, response: error })
+  })
+
+  test('Logs proxy and network error trace details', async () => {
+    config.set('httpProxy', null)
+    vi.spyOn(entraLogger, 'error').mockImplementation(() => {})
+    const networkError = Object.assign(new Error('Proxy connection failed'), {
+      cause: Object.assign(new Error('Connection refused'), {
+        code: 'ECONNREFUSED'
+      })
+    })
+    globalThis.fetch = vi.fn(async () => {
+      throw networkError
+    })
+
+    await expect(
+      post('initiate', { username: 'user@test.com' })
+    ).rejects.toMatchObject({
+      reason: 'unavailable',
+      errorCode: 'network_error',
+      subError: 'ECONNREFUSED'
+    })
+
+    const networkCall = entraLogger.error.mock.calls.find(
+      ([logged]) => logged.entra?.event === 'network_error'
+    )
+    expect(networkCall).toBeDefined()
+    expect(networkCall[0].entra).toMatchObject({
+      step: 'initiate',
+      event: 'network_error',
+      proxyConfigured: false,
+      requestFields: ['username'],
+      errorName: 'Error',
+      causeCode: 'ECONNREFUSED',
+      causeMessage: 'Connection refused'
+    })
   })
 })
