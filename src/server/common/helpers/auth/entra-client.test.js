@@ -1,6 +1,15 @@
 import { entraLogger, post } from './entra-client.js'
 import { config } from '#/config/config.js'
 
+const mockUndiciFetch = vi.hoisted(() => vi.fn())
+
+vi.mock('undici', () => ({
+  fetch: mockUndiciFetch,
+  ProxyAgent: vi.fn(function ProxyAgent() {
+    return { isProxyAgent: true }
+  })
+}))
+
 const RESET_BASE =
   'https://external-tenant.ciamlogin.com/external-tenant.onmicrosoft.com/resetpassword/v1.0/'
 
@@ -11,6 +20,7 @@ describe('#post', () => {
   beforeEach(() => {
     originalFetch = globalThis.fetch
     originalHttpProxy = config.get('httpProxy')
+    mockUndiciFetch.mockReset()
     vi.spyOn(entraLogger, 'info').mockImplementation(() => {})
     vi.spyOn(entraLogger, 'warn').mockImplementation(() => {})
   })
@@ -118,5 +128,57 @@ describe('#post', () => {
       causeCode: 'ECONNREFUSED',
       causeMessage: 'Connection refused'
     })
+  })
+
+  test('Uses Undici and logs valid proxy details', async () => {
+    config.set('httpProxy', 'http://proxy.test:8080')
+    mockUndiciFetch.mockResolvedValue(
+      Response.json({ challenge_type: 'password' })
+    )
+
+    await post('challenge', { continuation_token: 'ct' })
+
+    expect(mockUndiciFetch).toHaveBeenCalledOnce()
+    const [, init] = mockUndiciFetch.mock.calls[0]
+    expect(init.dispatcher).toEqual({ isProxyAgent: true })
+    const startedCall = entraLogger.info.mock.calls.find(
+      ([, message]) => message === 'Entra challenge request started'
+    )
+    expect(startedCall[0].entra).toMatchObject({
+      proxyConfigured: true,
+      proxyHost: 'proxy.test:8080',
+      proxyProtocol: 'http:',
+      event: 'request_started'
+    })
+  })
+
+  test('Logs an invalid proxy URL safely', async () => {
+    config.set('httpProxy', '://invalid proxy')
+    mockUndiciFetch.mockResolvedValue(
+      Response.json({ challenge_type: 'password' })
+    )
+
+    await post('challenge', { continuation_token: 'ct' })
+
+    const startedCall = entraLogger.info.mock.calls.find(
+      ([logged]) => logged.entra?.event === 'request_started'
+    )
+    expect(startedCall[0].entra).toMatchObject({
+      proxyConfigured: true,
+      proxyUrlValid: false
+    })
+  })
+
+  test('Handles an unexpected Entra response without a body', async () => {
+    vi.spyOn(entraLogger, 'error').mockImplementation(() => {})
+    globalThis.fetch = vi.fn(async () => new Response('not-json', { status: 502 }))
+
+    await expect(post('initiate', { username: 'user@test.com' })).rejects
+      .toMatchObject({ reason: 'unavailable' })
+
+    const unexpectedCall = entraLogger.error.mock.calls.find(
+      ([, message]) => message === 'Entra initiate returned an unexpected response'
+    )
+    expect(unexpectedCall).toBeDefined()
   })
 })
