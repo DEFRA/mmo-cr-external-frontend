@@ -2,6 +2,7 @@ import { load } from 'cheerio'
 
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { signedOut } from '#/test-helpers/authentication.js'
 
 describe('#guidanceController', () => {
   let server
@@ -107,7 +108,8 @@ describe('#guidanceController', () => {
     beforeAll(async () => {
       const { result } = await server.inject({
         method: 'GET',
-        url: '/'
+        url: '/',
+        headers: signedOut
       })
       $ = load(result)
     })

@@ -2,6 +2,7 @@ import { load } from 'cheerio'
 
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { signedOut } from '#/test-helpers/authentication.js'
 
 describe('#signInController', () => {
   let server
@@ -18,7 +19,8 @@ describe('#signInController', () => {
   test('Should provide expected response', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
-      url: '/sign-in'
+      url: '/sign-in',
+      headers: signedOut
     })
 
     expect(result).toEqual(expect.stringContaining('Sign in |'))
@@ -28,7 +30,8 @@ describe('#signInController', () => {
   test('Should render a Back link to the guidance page', async () => {
     const { result } = await server.inject({
       method: 'GET',
-      url: '/sign-in'
+      url: '/sign-in',
+      headers: signedOut
     })
     const $ = load(result)
     const $backLink = $('[data-testid="app-page-navigation-back-link"]')
@@ -41,7 +44,8 @@ describe('#signInController', () => {
   test('Should link to the forgotten-password form', async () => {
     const { result } = await server.inject({
       method: 'GET',
-      url: '/sign-in'
+      url: '/sign-in',
+      headers: signedOut
     })
     const $ = load(result)
 
@@ -56,7 +60,8 @@ describe('#signInController', () => {
     beforeAll(async () => {
       const { result } = await server.inject({
         method: 'GET',
-        url: '/sign-in'
+        url: '/sign-in',
+        headers: signedOut
       })
       $ = load(result)
     })
@@ -113,46 +118,5 @@ describe('#signInController', () => {
         'Ask your vessel owner to add you. They can do this from their account.'
       )
     })
-  })
-})
-
-describe('#signInSubmitController', () => {
-  let server
-
-  beforeAll(async () => {
-    server = await createServer()
-    await server.initialize()
-  })
-
-  afterAll(async () => {
-    await server.stop({ timeout: 0 })
-  })
-
-  test('Should redirect to the records list', async () => {
-    const { statusCode, headers } = await server.inject({
-      method: 'POST',
-      url: '/sign-in'
-    })
-
-    expect(statusCode).toBe(303)
-    expect(headers.location).toBe('/records')
-  })
-
-  test('Should redirect to the records list without echoing submitted credentials', async () => {
-    const { statusCode, headers, result } = await server.inject({
-      method: 'POST',
-      url: '/sign-in',
-      payload: {
-        email: 'test@example.com',
-        password: 'not-a-real-secret'
-      }
-    })
-
-    expect(statusCode).toBe(303)
-    expect(headers.location).toBe('/records')
-    expect(headers.location).not.toContain('test@example.com')
-    expect(headers.location).not.toContain('not-a-real-secret')
-    expect(result ?? '').not.toContain('test@example.com')
-    expect(result ?? '').not.toContain('not-a-real-secret')
   })
 })

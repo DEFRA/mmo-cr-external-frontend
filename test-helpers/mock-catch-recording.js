@@ -31,7 +31,6 @@ export function mockCatchRecording() {
     'catchRecording.serviceUrl',
     'https://catch-recording.test/catch-recording-service'
   )
-  config.set('catchRecording.token', 'test-caller-token')
   config.set('catchRecording.environment', 'test')
   const previousFetch = globalThis.fetch
   vi.stubGlobal(

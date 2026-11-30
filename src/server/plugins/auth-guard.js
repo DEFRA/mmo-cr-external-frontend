@@ -4,7 +4,6 @@ import {
   isSignedIn,
   signOut
 } from '#/server/common/helpers/auth/session.js'
-import { isEntraMode } from '#/server/common/helpers/auth/entra.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 export const SIGN_IN_ERROR_FLASH_KEY = 'signInError'
@@ -37,15 +36,15 @@ function isPublicPath(path) {
 }
 
 /**
- * With Entra authentication, every route except the public allowlist requires
- * a signed-in session no older than the session lifetime.
+ * Every route except the public allowlist requires a signed-in session no
+ * older than the session lifetime.
  */
 export const authGuard = {
   plugin: {
     name: 'auth-guard',
     register(server) {
       server.ext('onPreHandler', (request, h) => {
-        if (!isEntraMode() || isPublicPath(request.path)) {
+        if (isPublicPath(request.path)) {
           return h.continue
         }
 
@@ -66,7 +65,6 @@ export const authGuard = {
         (request, h) => {
           const { response } = request
           if (
-            !isEntraMode() ||
             !response.isBoom ||
             response.output.statusCode !== statusCodes.unauthorized
           ) {

@@ -17,16 +17,14 @@ export function isSignedIn(request) {
 }
 
 export function signIn(request, account, method = 'native') {
-  if (account) {
-    // A new session id on authentication prevents session fixation.
-    request.yar.reset()
-    request.yar.set(ACCOUNT_SESSION_KEY, {
-      userId: account.userId ?? null,
-      email: account.email,
-      name: account.name,
-      method
-    })
-  }
+  // A new session id on authentication prevents session fixation.
+  request.yar.reset()
+  request.yar.set(ACCOUNT_SESSION_KEY, {
+    userId: account.userId ?? null,
+    email: account.email,
+    name: account.name,
+    method
+  })
   request.yar.set(SIGNED_IN_SESSION_KEY, true)
   request.yar.set(SIGNED_IN_AT_SESSION_KEY, Date.now())
 }

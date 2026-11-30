@@ -51,15 +51,7 @@ describe('#isSignedIn', () => {
 })
 
 describe('#signIn', () => {
-  test('Should set the signed-in flag', () => {
-    const request = fakeRequest(undefined)
-
-    signIn(request)
-
-    expect(isSignedIn(request)).toBe(true)
-  })
-
-  test('Should rotate the session and store only basic account details for a real sign-in', () => {
+  test('Should rotate the session and store only basic account details', () => {
     const request = fakeRequest({ entraAuthRequest: { state: 'pending' } })
 
     signIn(
@@ -69,6 +61,7 @@ describe('#signIn', () => {
     )
 
     expect(request._wasReset()).toBe(true)
+    expect(isSignedIn(request)).toBe(true)
     expect(request.yar.get('entraAuthRequest')).toBeUndefined()
     expect(getSignedInAccount(request)).toEqual({
       userId: 'user-1',

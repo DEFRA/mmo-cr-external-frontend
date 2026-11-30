@@ -5,10 +5,7 @@ import {
   getSignedInAccount,
   signOut
 } from '#/server/common/helpers/auth/session.js'
-import {
-  createBrowserLogoutUrl,
-  isEntraMode
-} from '#/server/common/helpers/auth/entra.js'
+import { createBrowserLogoutUrl } from '#/server/common/helpers/auth/entra.js'
 
 export const signOutController = {
   handler(request, h) {
@@ -17,9 +14,7 @@ export const signOutController = {
 
     // Only the browser fallback creates a Microsoft session that needs ending.
     const logoutUrl =
-      isEntraMode() && account?.method === 'browser'
-        ? createBrowserLogoutUrl()
-        : null
+      account?.method === 'browser' ? createBrowserLogoutUrl() : null
 
     return h.redirect(logoutUrl ?? '/signed-out').code(statusCodes.seeOther)
   }

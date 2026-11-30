@@ -4,7 +4,12 @@ import { authorityBase, entraSettings } from './entra-config.js'
 export const entraLogger = createLogger().child({ component: 'entra-auth' })
 
 const REQUEST_TIMEOUT_MS = 10000
-const MAX_LOGGED_DESCRIPTION_LENGTH = 300
+const SECRET_RESPONSE_FIELDS = new Set([
+  'continuation_token',
+  'access_token',
+  'refresh_token',
+  'id_token'
+])
 const BROWSER_REQUIRED_SUBERRORS = new Set([
   'mfa_required',
   'registration_required'
@@ -32,29 +37,28 @@ export class EntraSignInError extends Error {
   }
 }
 
-// Logs only metadata Entra returns for diagnosis; request bodies, tokens and codes are never logged.
-function logEntraResponse(step, response, body, durationMs) {
+function redactedBody(body) {
+  if (!body || typeof body !== 'object') {
+    return null
+  }
+  return Object.fromEntries(
+    Object.entries(body).map(([key, value]) => [
+      key,
+      SECRET_RESPONSE_FIELDS.has(key) ? '[redacted]' : value
+    ])
+  )
+}
+
+// Logs Entra's whole response with tokens redacted; request values (email, password, code) are never logged.
+function logEntraResponse({ step, url, fields, response, body, durationMs }) {
   const entra = {
     step,
+    url,
+    requestFields: Object.keys(fields),
     status: response.status,
     durationMs,
-    challengeType: body?.challenge_type,
-    redirectReason: body?.redirect_reason,
-    codeLength: body?.code_length,
-    hasContinuationToken: Boolean(body?.continuation_token),
-    hasIdToken: Boolean(body?.id_token),
-    hasAccessToken: Boolean(body?.access_token),
-    hasRefreshToken: Boolean(body?.refresh_token),
-    error: body?.error,
-    subError: body?.suberror,
-    errorCodes: body?.error_codes,
-    errorDescription: body?.error_description?.slice(
-      0,
-      MAX_LOGGED_DESCRIPTION_LENGTH
-    ),
-    traceId: body?.trace_id,
-    correlationId: body?.correlation_id,
-    contentType: body ? undefined : response.headers.get('content-type')
+    contentType: response.headers.get('content-type'),
+    response: redactedBody(body)
   }
 
   if (response.ok && body && body.challenge_type !== 'redirect') {
@@ -100,10 +104,11 @@ export async function post(
 ) {
   const name = `${stepPrefix}${path}`
   const step = fields.grant_type ? `${name}:${fields.grant_type}` : name
+  const url = `${base}${path}`
   const startedAt = Date.now()
   let response
   try {
-    response = await fetch(`${base}${path}`, {
+    response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -121,6 +126,8 @@ export async function post(
       {
         entra: {
           step,
+          url,
+          requestFields: Object.keys(fields),
           durationMs: Date.now() - startedAt,
           errorName: error?.name,
           causeCode: error?.cause?.code,
@@ -133,7 +140,14 @@ export async function post(
   }
 
   const body = await response.json().catch(() => null)
-  logEntraResponse(step, response, body, Date.now() - startedAt)
+  logEntraResponse({
+    step,
+    url,
+    fields,
+    response,
+    body,
+    durationMs: Date.now() - startedAt
+  })
 
   if (body?.challenge_type === 'redirect') {
     throw new EntraSignInError(signInFailure.browserRequired, body)

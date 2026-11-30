@@ -1,6 +1,5 @@
 import { config } from '#/config/config.js'
 
-const MOCK_ALLOWED_ENVIRONMENTS = new Set(['local', 'dev', 'test'])
 const OIDC_SCOPES = 'openid'
 const GUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -8,10 +7,6 @@ const SUBDOMAIN_PATTERN = /^[a-z0-9][a-z0-9-]*$/i
 
 export const CALLBACK_PATH = '/auth/callback'
 export const SIGNED_OUT_PATH = '/signed-out'
-
-export function isEntraMode() {
-  return config.get('authentication.mode') === 'entra'
-}
 
 export function entraSettings() {
   return config.get('authentication.entra')
@@ -70,15 +65,6 @@ function assertRegisteredUrl(value, name, expectedPath) {
   return url
 }
 
-function assertMockAllowed() {
-  const environment = config.get('catchRecording.environment')
-  if (!MOCK_ALLOWED_ENVIRONMENTS.has(environment)) {
-    throw new Error(
-      `Mock authentication is not permitted in the ${environment} environment`
-    )
-  }
-}
-
 function assertRequiredSettings({ tenantSubdomain, clientId }) {
   const missing = Object.entries({
     ENTRA_TENANT_SUBDOMAIN: tenantSubdomain,
@@ -132,14 +118,9 @@ function assertRedirectUris({ redirectUri, postLogoutRedirectUri }) {
 
 /**
  * Fails server start-up on unsafe or incomplete authentication configuration,
- * so a misconfigured deployment never runs with broken or simulated sign-in.
+ * so a misconfigured deployment never runs with broken sign-in.
  */
 export function assertAuthenticationConfiguration() {
-  if (!isEntraMode()) {
-    assertMockAllowed()
-    return
-  }
-
   const settings = entraSettings()
   assertRequiredSettings(settings)
   assertIdentifiers(settings)

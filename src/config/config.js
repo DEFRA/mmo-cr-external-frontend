@@ -169,12 +169,6 @@ export const config = convict({
     }
   },
   authentication: {
-    mode: {
-      doc: 'mock simulates sign-in for local walkthroughs and tests; entra uses Microsoft Entra External ID native authentication',
-      format: ['mock', 'entra'],
-      default: 'mock',
-      env: 'AUTHENTICATION_MODE'
-    },
     entra: {
       tenantSubdomain: {
         doc: 'Entra External ID tenant subdomain, e.g. <subdomain>.ciamlogin.com',
@@ -299,14 +293,6 @@ export const config = convict({
       default: null,
       env: 'CATCH_RECORDING_SERVICE_URL'
     },
-    token: {
-      doc: 'Dev/mock caller token only; real user authentication is not yet integrated',
-      format: String,
-      nullable: true,
-      sensitive: true,
-      default: null,
-      env: 'CATCH_RECORDING_SERVICE_TOKEN'
-    },
     timeoutMs: {
       doc: 'Maximum time in milliseconds for a Catch Recording request',
       format: 'nat',
@@ -314,7 +300,7 @@ export const config = convict({
       env: 'CATCH_RECORDING_SERVICE_TIMEOUT_MS'
     },
     environment: {
-      doc: 'Deployment environment; mock caller tokens are permitted only in local, dev and test',
+      doc: 'Deployment environment; client errors are also logged in dev and test',
       format: String,
       default: 'local',
       env: 'ENVIRONMENT'

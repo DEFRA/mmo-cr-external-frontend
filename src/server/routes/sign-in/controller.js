@@ -7,7 +7,6 @@ import {
   discardPendingSignIn,
   getPendingSignIn,
   isBrowserFallbackEnabled,
-  isEntraMode,
   resendSignInCode,
   signInFailure,
   signInWithPassword,
@@ -199,11 +198,6 @@ async function signInFailureResponse(request, h, error, email) {
 
 export const signInSubmitController = {
   async handler(request, h) {
-    if (!isEntraMode()) {
-      signIn(request)
-      return h.redirect('/records').code(statusCodes.seeOther)
-    }
-
     const email = String(request.payload?.email ?? '').trim()
     const password = String(request.payload?.password ?? '')
     const inputProblem = signInInputProblem(email, password)
@@ -238,7 +232,7 @@ export const signInSubmitController = {
 
 export const signInCodeController = {
   handler(request, h) {
-    if (!isEntraMode() || !getPendingSignIn(request)) {
+    if (!getPendingSignIn(request)) {
       return h.redirect('/sign-in').code(statusCodes.seeOther)
     }
 
@@ -248,7 +242,7 @@ export const signInCodeController = {
 
 export const signInCodeSubmitController = {
   async handler(request, h) {
-    if (!isEntraMode() || !getPendingSignIn(request)) {
+    if (!getPendingSignIn(request)) {
       return h.redirect('/sign-in').code(statusCodes.seeOther)
     }
 
@@ -291,7 +285,7 @@ export const signInCodeSubmitController = {
 
 export const signInCodeResendController = {
   async handler(request, h) {
-    if (!isEntraMode() || !getPendingSignIn(request)) {
+    if (!getPendingSignIn(request)) {
       return h.redirect('/sign-in').code(statusCodes.seeOther)
     }
 
@@ -307,7 +301,7 @@ export const signInCodeResendController = {
 
 export const authCallbackController = {
   async handler(request, h) {
-    if (!isEntraMode() || !isBrowserFallbackEnabled()) {
+    if (!isBrowserFallbackEnabled()) {
       return h.redirect('/sign-in').code(statusCodes.seeOther)
     }
 

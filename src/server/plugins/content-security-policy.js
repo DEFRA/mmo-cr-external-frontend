@@ -5,9 +5,7 @@ import { config } from '#/config/config.js'
 // Browsers apply form-action to redirects after a form POST, so the Entra fallback hand-off needs its origin.
 function entraFormActionOrigins() {
   const { tenantSubdomain, redirectUri } = config.get('authentication.entra')
-  return config.get('authentication.mode') === 'entra' &&
-    redirectUri &&
-    tenantSubdomain
+  return redirectUri && tenantSubdomain
     ? [`https://${tenantSubdomain}.ciamlogin.com`]
     : []
 }

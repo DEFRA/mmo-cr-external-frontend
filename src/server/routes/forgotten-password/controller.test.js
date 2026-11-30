@@ -2,6 +2,25 @@ import { load } from 'cheerio'
 
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { disableTestSignIn } from '#/test-helpers/authentication.js'
+
+const RESET_BASE =
+  'https://external-tenant.ciamlogin.com/external-tenant.onmicrosoft.com/resetpassword/v1.0/'
+
+const json = (body) =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' }
+  })
+
+// Entra accepts every step; Entra-specific outcomes are covered in entra.test.js.
+const entraResponses = {
+  start: { continuation_token: 'ct-start' },
+  challenge: { continuation_token: 'ct-challenge', challenge_type: 'oob' },
+  continue: { continuation_token: 'ct-verified' },
+  submit: { continuation_token: 'ct-submitted', poll_interval: 0 },
+  poll_completion: { status: 'succeeded' }
+}
 
 const cookieFrom = (response, fallback) =>
   response.headers['set-cookie']?.[0]?.split(';')[0] ?? fallback
@@ -10,15 +29,31 @@ const cookieFrom = (response, fallback) =>
 let emailCount = 0
 const uniqueEmail = () => `person${++emailCount}@example.com`
 
-describe('Forgotten password journey (mock authentication)', () => {
+describe('Forgotten password journey', () => {
   let server
+  let originalFetch
 
   beforeAll(async () => {
     server = await createServer()
+    disableTestSignIn(server)
     await server.initialize()
   })
 
   afterAll(async () => server.stop({ timeout: 0 }))
+
+  beforeEach(() => {
+    originalFetch = globalThis.fetch
+    globalThis.fetch = vi.fn(async (url, init) => {
+      const target = String(url)
+      return target.startsWith(RESET_BASE)
+        ? json(entraResponses[target.slice(RESET_BASE.length)])
+        : originalFetch(url, init)
+    })
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
 
   const inject = (method, url, { cookie, payload } = {}) =>
     server.inject({
@@ -183,6 +218,16 @@ describe('Forgotten password journey (mock authentication)', () => {
       { password: 'short', confirmPassword: 'short' },
       'password',
       'Your password must be at least 8 characters'
+    ],
+    [
+      { password: 'abcdefgh', confirmPassword: 'abcdefgh' },
+      'password',
+      'Your password must contain at least 3 of these: lowercase letters, capital letters, numbers and symbols. It has no capital letters, numbers or symbols'
+    ],
+    [
+      { password: 'abcdEFGH', confirmPassword: 'abcdEFGH' },
+      'password',
+      'It has no numbers or symbols'
     ],
     [
       { password: 'Abcdefg1!', confirmPassword: 'Abcdefg2!' },

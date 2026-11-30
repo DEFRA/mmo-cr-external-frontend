@@ -4,6 +4,7 @@ import { load } from 'cheerio'
 
 import { config } from '#/config/config.js'
 import { createServer } from '#/server/server.js'
+import { disableTestSignIn } from '#/test-helpers/authentication.js'
 
 const CLIENT_ID = '00000000-0000-4000-8000-000000000001'
 const ENTRA_ORIGIN = 'https://external-tenant.ciamlogin.com'
@@ -46,7 +47,6 @@ describe('Entra browser fallback', () => {
   beforeAll(async () => {
     originalAuthentication = config.get('authentication')
     config.set('authentication', {
-      mode: 'entra',
       entra: {
         tenantSubdomain: 'external-tenant',
         clientId: CLIENT_ID,
@@ -56,6 +56,7 @@ describe('Entra browser fallback', () => {
       }
     })
     server = await createServer()
+    disableTestSignIn(server)
     await server.initialize()
   })
 

@@ -3,21 +3,17 @@ import { assertAuthenticationConfiguration, getAccessToken } from './entra.js'
 
 describe('#assertAuthenticationConfiguration', () => {
   let originalAuthentication
-  let originalEnvironment
 
   beforeEach(() => {
     originalAuthentication = config.get('authentication')
-    originalEnvironment = config.get('catchRecording.environment')
   })
 
   afterEach(() => {
     config.set('authentication', originalAuthentication)
-    config.set('catchRecording.environment', originalEnvironment)
   })
 
   function useEntra(overrides = {}) {
     config.set('authentication', {
-      mode: 'entra',
       entra: {
         tenantSubdomain: 'external-tenant',
         clientId: '00000000-0000-4000-8000-000000000001',
@@ -26,26 +22,6 @@ describe('#assertAuthenticationConfiguration', () => {
       }
     })
   }
-
-  test.each(['local', 'dev', 'test'])(
-    'Should allow mock authentication in the %s environment',
-    (environment) => {
-      config.set('catchRecording.environment', environment)
-
-      expect(() => assertAuthenticationConfiguration()).not.toThrow()
-    }
-  )
-
-  test.each(['prod', 'perf-test', 'ext-test'])(
-    'Should refuse mock authentication in the %s environment',
-    (environment) => {
-      config.set('catchRecording.environment', environment)
-
-      expect(() => assertAuthenticationConfiguration()).toThrow(
-        'Mock authentication is not permitted'
-      )
-    }
-  )
 
   test('Should accept a tenant subdomain and client ID, with no client secret', () => {
     useEntra()
@@ -161,7 +137,6 @@ describe('#getAccessToken', () => {
     originalAuthentication = config.get('authentication')
     originalFetch = globalThis.fetch
     config.set('authentication', {
-      mode: 'entra',
       entra: {
         tenantSubdomain: 'external-tenant',
         clientId: '00000000-0000-4000-8000-000000000001',

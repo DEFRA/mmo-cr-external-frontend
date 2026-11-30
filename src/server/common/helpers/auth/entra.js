@@ -18,8 +18,7 @@ export {
   CALLBACK_PATH,
   SIGNED_OUT_PATH,
   assertAuthenticationConfiguration,
-  isBrowserFallbackEnabled,
-  isEntraMode
+  isBrowserFallbackEnabled
 } from './entra-config.js'
 export { EntraSignInError, signInFailure } from './entra-client.js'
 

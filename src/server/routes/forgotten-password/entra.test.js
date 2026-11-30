@@ -3,6 +3,7 @@ import { load } from 'cheerio'
 import { config } from '#/config/config.js'
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { disableTestSignIn } from '#/test-helpers/authentication.js'
 
 const CLIENT_ID = '00000000-0000-4000-8000-000000000001'
 const RESET_BASE =
@@ -30,7 +31,6 @@ describe('Forgotten password with Entra native authentication', () => {
   beforeAll(async () => {
     originalAuthentication = config.get('authentication')
     config.set('authentication', {
-      mode: 'entra',
       entra: {
         tenantSubdomain: 'external-tenant',
         clientId: CLIENT_ID,
@@ -38,6 +38,7 @@ describe('Forgotten password with Entra native authentication', () => {
       }
     })
     server = await createServer()
+    disableTestSignIn(server)
     await server.initialize()
   })
 
@@ -248,7 +249,11 @@ describe('Forgotten password with Entra native authentication', () => {
     ['password_too_weak', 'Your password is not strong enough'],
     ['password_too_short', 'Your password must be at least 8 characters'],
     ['password_recently_used', 'You have used this password recently'],
-    ['password_banned', 'This password is too common']
+    ['password_banned', 'This password is too common'],
+    [
+      'password_is_invalid',
+      'Your password contains a character that cannot be used'
+    ]
   ])(
     'Explains an Entra %s rejection and lets the user try again',
     async (suberror, message) => {
@@ -285,7 +290,7 @@ describe('Forgotten password with Entra native authentication', () => {
     )
   })
 
-  test('Shows an unavailable message when Entra cannot be reached', async () => {
+  test('Says the reset code could not be sent when Entra cannot be reached', async () => {
     entra.start.mockImplementationOnce(() => {
       throw new TypeError('fetch failed')
     })
@@ -293,14 +298,13 @@ describe('Forgotten password with Entra native authentication', () => {
 
     expect(response.statusCode).toBe(statusCodes.serviceUnavailable)
     expect(load(response.result)('.govuk-error-summary').text()).toContain(
-      'Password reset is not available at the moment'
+      'We could not send you a reset code. Try again in a few minutes.'
     )
   })
 
-  test('Shows an unavailable message when Entra reports the reset failed', async () => {
-    entra.poll_completion.mockReset()
-    entra.poll_completion.mockImplementation(() =>
-      json(200, { status: 'failed' })
+  test('Says the new password could not be saved when Entra rejects the request', async () => {
+    entra.submit.mockImplementationOnce(() =>
+      json(400, { error: 'invalid_request' })
     )
     const { cookie } = await startReset()
     const verified = await submitCode(cookie)
@@ -309,6 +313,46 @@ describe('Forgotten password with Entra native authentication', () => {
     expect(saved.response.statusCode).toBe(statusCodes.serviceUnavailable)
     expect(
       load(saved.response.result)('.govuk-error-summary').text()
-    ).toContain('Password reset is not available at the moment')
+    ).toContain('We could not save your new password')
+  })
+
+  test('Asks the user to choose another password when Entra could not save it, then resubmits', async () => {
+    entra.poll_completion.mockReset()
+    entra.poll_completion
+      .mockImplementationOnce(() =>
+        json(200, { status: 'failed', continuation_token: 'ct-retry' })
+      )
+      .mockImplementation(() => json(200, { status: 'succeeded' }))
+    const { cookie } = await startReset()
+    const verified = await submitCode(cookie)
+    const saved = await submitPassword(verified.cookie)
+    const retried = await submitPassword(saved.cookie)
+
+    expect(saved.response.statusCode).toBe(statusCodes.badRequest)
+    expect(load(saved.response.result)('#password-error').text()).toContain(
+      'This password could not be saved. Choose a different password'
+    )
+    expect(retried.response.headers.location).toBe(
+      '/forgotten-password/complete'
+    )
+    expect(entra.submit.mock.calls.at(-1)[0].continuation_token).toBe(
+      'ct-retry'
+    )
+  })
+
+  test('Explains when Entra never confirms the new password', async () => {
+    entra.poll_completion.mockReset()
+    entra.poll_completion.mockImplementation(() =>
+      json(200, { status: 'in_progress' })
+    )
+    const { cookie } = await startReset()
+    const verified = await submitCode(cookie)
+    const saved = await submitPassword(verified.cookie)
+
+    expect(saved.response.statusCode).toBe(statusCodes.serviceUnavailable)
+    expect(
+      load(saved.response.result)('.govuk-error-summary').text()
+    ).toContain('We could not confirm that your new password was saved')
+    expect(entra.poll_completion).toHaveBeenCalledTimes(10)
   })
 })

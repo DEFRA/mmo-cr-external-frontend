@@ -1,5 +1,5 @@
-import { isEntraMode, passwordResetBase } from './entra-config.js'
-import { post, signInFailure } from './entra-client.js'
+import { passwordResetBase } from './entra-config.js'
+import { entraLogger as logger, post, signInFailure } from './entra-client.js'
 
 const PENDING_RESET_SESSION_KEY = 'entraPendingPasswordReset'
 const CHALLENGE_TYPES = 'oob redirect'
@@ -19,6 +19,9 @@ export const passwordResetFailure = {
   passwordTooWeak: 'password_too_weak',
   passwordRecentlyUsed: 'password_recently_used',
   passwordBanned: 'password_banned',
+  passwordInvalid: 'password_is_invalid',
+  passwordNotSaved: 'password_not_saved',
+  notConfirmed: 'not_confirmed',
   unavailable: 'unavailable'
 }
 
@@ -26,7 +29,7 @@ const PASSWORD_SUBERRORS = new Map([
   ['password_too_short', passwordResetFailure.passwordTooShort],
   ['password_too_long', passwordResetFailure.passwordTooLong],
   ['password_too_weak', passwordResetFailure.passwordTooWeak],
-  ['password_is_invalid', passwordResetFailure.passwordTooWeak],
+  ['password_is_invalid', passwordResetFailure.passwordInvalid],
   ['password_recently_used', passwordResetFailure.passwordRecentlyUsed],
   ['password_banned', passwordResetFailure.passwordBanned]
 ])
@@ -38,6 +41,7 @@ export class PasswordResetError extends Error {
     this.reason = reason
     this.errorCode = cause?.errorCode
     this.subError = cause?.subError
+    this.continuationToken = cause?.continuationToken
   }
 }
 
@@ -123,10 +127,6 @@ async function sendCode(continuationToken) {
 export async function startPasswordReset(request, email) {
   discardPendingPasswordReset(request)
 
-  if (!isEntraMode()) {
-    return storeChallenge(request, { continuation_token: 'mock' }, email)
-  }
-
   try {
     const started = await resetPost('start', {
       username: email,
@@ -148,7 +148,7 @@ export async function startPasswordReset(request, email) {
 /** Emails a new code; the previous code stops working. */
 export async function resendPasswordResetCode(request) {
   const pending = requirePending(request)
-  if (!isEntraMode() || !pending.continuationToken || pending.verified) {
+  if (!pending.continuationToken || pending.verified) {
     return savePending(request, { ...pending, attempts: 0 })
   }
 
@@ -179,9 +179,6 @@ function recordWrongCode(request, pending) {
 export async function verifyPasswordResetCode(request, code) {
   const pending = requirePending(request)
 
-  if (!isEntraMode()) {
-    return savePending(request, { ...pending, verified: true })
-  }
   // No Entra reset exists for an unknown address, so every code is wrong.
   if (!pending.continuationToken) {
     return recordWrongCode(request, pending)
@@ -211,26 +208,38 @@ export async function verifyPasswordResetCode(request, code) {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function pollUntilComplete(continuationToken, intervalMs, remaining) {
+  const attempt = MAX_POLLS - remaining + 1
   if (remaining === 0) {
-    throw new PasswordResetError(passwordResetFailure.unavailable)
+    logger.error(
+      { entra: { step: 'resetpassword:poll_completion', polls: MAX_POLLS } },
+      'Entra did not confirm the password reset in time'
+    )
+    throw new PasswordResetError(passwordResetFailure.notConfirmed, {
+      errorCode: 'poll_timeout'
+    })
   }
 
   const result = await resetPost('poll_completion', {
     continuation_token: continuationToken
   })
+  const nextToken = result.continuation_token ?? continuationToken
   if (result.status === 'succeeded') {
     return
   }
   if (result.status === 'failed') {
-    throw new PasswordResetError(passwordResetFailure.unavailable)
+    logger.warn(
+      { entra: { step: 'resetpassword:poll_completion', polls: attempt } },
+      'Entra reported the new password could not be saved'
+    )
+    // Entra accepts the new password again with this token.
+    throw new PasswordResetError(passwordResetFailure.passwordNotSaved, {
+      errorCode: 'reset_failed',
+      continuationToken: nextToken
+    })
   }
 
   await wait(intervalMs)
-  await pollUntilComplete(
-    result.continuation_token ?? continuationToken,
-    intervalMs,
-    remaining - 1
-  )
+  await pollUntilComplete(nextToken, intervalMs, remaining - 1)
 }
 
 /** Sets the new password and waits for Entra to confirm it has been changed. */
@@ -238,11 +247,6 @@ export async function setNewPassword(request, newPassword) {
   const pending = requirePending(request)
   if (!pending.verified) {
     throw new PasswordResetError(passwordResetFailure.expired)
-  }
-
-  if (!isEntraMode()) {
-    discardPendingPasswordReset(request)
-    return
   }
 
   try {
@@ -258,8 +262,13 @@ export async function setNewPassword(request, newPassword) {
     discardPendingPasswordReset(request)
   } catch (error) {
     const resetError = toResetError(error)
-    // A rejected password can be retried with the same continuation token.
-    if (!PASSWORD_SUBERRORS.has(resetError.subError)) {
+    if (resetError.continuationToken) {
+      savePending(request, {
+        ...pending,
+        continuationToken: resetError.continuationToken
+      })
+    } else if (!PASSWORD_SUBERRORS.has(resetError.subError)) {
+      // A rejected password can be retried with the same continuation token.
       discardPendingPasswordReset(request)
     }
     throw resetError

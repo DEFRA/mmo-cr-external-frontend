@@ -1,4 +1,3 @@
-import { config } from '#/config/config.js'
 import { getJourneyState } from './navigation.js'
 import { ensureCatchRecordDraft, prepareDraftCreation } from './create-draft.js'
 import {
@@ -6,11 +5,17 @@ import {
   restoreCatchRecordingMock,
   CREATED_DRAFT
 } from '#/test-helpers/mock-catch-recording.js'
+import { TEST_ACCESS_TOKEN } from '#/test-helpers/authentication.js'
+
+const apiTokens = {
+  accessToken: TEST_ACCESS_TOKEN,
+  expiresAt: Number.MAX_SAFE_INTEGER
+}
 
 function requestWith(state = {}) {
   return {
     yar: {
-      get: () => state,
+      get: (key) => (key === 'entraApiTokens' ? apiTokens : state),
       set: (_key, value) => {
         state = value
       }
@@ -84,13 +89,5 @@ describe('Draft journey integration', () => {
     const request = requestWith({ catchRecordId: 'existing-id' })
     prepareDraftCreation(request)
     expect(getJourneyState(request)).not.toHaveProperty('draftCreationKey')
-  })
-
-  test('Should refuse mock authentication outside approved environments', async () => {
-    config.set('catchRecording.environment', 'prod')
-    await expect(
-      ensureCatchRecordDraft(requestWith(), { id: 'vessel-id' })
-    ).rejects.toMatchObject({ output: { statusCode: 503 } })
-    expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 })

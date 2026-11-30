@@ -2,6 +2,7 @@ import { load } from 'cheerio'
 
 import { config } from '#/config/config.js'
 import { createServer } from '#/server/server.js'
+import { disableTestSignIn } from '#/test-helpers/authentication.js'
 
 const CLIENT_ID = '00000000-0000-4000-8000-000000000001'
 const ENTRA_BASE =
@@ -54,7 +55,6 @@ describe('Entra native sign-in', () => {
     originalAuthentication = config.get('authentication')
     originalCatchRecording = config.get('catchRecording')
     config.set('authentication', {
-      mode: 'entra',
       entra: {
         tenantSubdomain: 'external-tenant',
         clientId: CLIENT_ID,
@@ -64,10 +64,10 @@ describe('Entra native sign-in', () => {
     config.set('catchRecording', {
       ...originalCatchRecording,
       serviceUrl: CATCH_RECORDING_URL,
-      token: 'static-service-token',
       environment: 'test'
     })
     server = await createServer()
+    disableTestSignIn(server)
     await server.initialize()
   })
 

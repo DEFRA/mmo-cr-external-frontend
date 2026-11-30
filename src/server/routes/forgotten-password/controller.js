@@ -25,6 +25,22 @@ const COMPLETE_FLASH_KEY = 'forgottenPasswordComplete'
 const MIN_PASSWORD_LENGTH = 8
 const MAX_PASSWORD_LENGTH = 256
 const MAX_CODE_LENGTH = 16
+// Entra External ID requires at least 3 of these 4 character types.
+const MIN_CHARACTER_TYPES = 3
+const CHARACTER_TYPES = [
+  ['lowercase', /[a-z]/],
+  ['uppercase', /[A-Z]/],
+  ['number', /\d/],
+  ['symbol', /[^a-zA-Z\d]/]
+]
+
+// Shown when Entra fails for a reason the user cannot fix by changing their input.
+const stepFailureKeys = {
+  start: 'forgottenPassword.error.sendCodeFailed',
+  resend: 'forgottenPassword.error.resendFailed',
+  verify: 'forgottenPassword.error.checkCodeFailed',
+  submit: 'forgottenPassword.error.saveFailed'
+}
 
 const failureMessageKeys = {
   [passwordResetFailure.invalidCode]: 'forgottenPassword.error.code.incorrect',
@@ -40,7 +56,12 @@ const failureMessageKeys = {
   [passwordResetFailure.passwordRecentlyUsed]:
     'forgottenPassword.error.password.recentlyUsed',
   [passwordResetFailure.passwordBanned]:
-    'forgottenPassword.error.password.banned'
+    'forgottenPassword.error.password.banned',
+  [passwordResetFailure.passwordInvalid]:
+    'forgottenPassword.error.password.invalid',
+  [passwordResetFailure.passwordNotSaved]:
+    'forgottenPassword.error.password.notSaved',
+  [passwordResetFailure.notConfirmed]: 'forgottenPassword.error.notConfirmed'
 }
 
 const PASSWORD_REASONS = new Set([
@@ -48,11 +69,13 @@ const PASSWORD_REASONS = new Set([
   passwordResetFailure.passwordTooLong,
   passwordResetFailure.passwordTooWeak,
   passwordResetFailure.passwordRecentlyUsed,
-  passwordResetFailure.passwordBanned
+  passwordResetFailure.passwordBanned,
+  passwordResetFailure.passwordInvalid,
+  passwordResetFailure.passwordNotSaved
 ])
 
-function failureMessage(reason) {
-  return t(failureMessageKeys[reason] ?? 'forgottenPassword.error.unavailable')
+function failureMessage(reason, step) {
+  return t(failureMessageKeys[reason] ?? stepFailureKeys[step])
 }
 
 function errors(fieldErrors, summaryError) {
@@ -123,8 +146,8 @@ function newPasswordView(h, { fieldErrors = {}, error } = {}, code) {
   )
 }
 
-function restart(request, h, reason) {
-  request.yar.flash(ERROR_FLASH_KEY, failureMessage(reason))
+function restart(request, h, reason, step) {
+  request.yar.flash(ERROR_FLASH_KEY, failureMessage(reason, step))
   return h.redirect(START_PATH).code(statusCodes.seeOther)
 }
 
@@ -195,7 +218,7 @@ export const forgottenPasswordSubmitController = {
       return startView(
         request,
         h,
-        { email, error: failureMessage(error?.reason) },
+        { email, error: failureMessage(error?.reason, 'start') },
         statusCodes.serviceUnavailable
       )
     }
@@ -243,7 +266,7 @@ export const forgottenPasswordCodeSubmitController = {
           statusCodes.badRequest
         )
       }
-      return restart(request, h, error?.reason)
+      return restart(request, h, error?.reason, 'verify')
     }
   }
 }
@@ -271,7 +294,7 @@ export const forgottenPasswordResendController = {
       return h.redirect(CODE_PATH).code(statusCodes.seeOther)
     } catch (error) {
       logFailure(request, error, 'Password reset code could not be resent')
-      return restart(request, h, error?.reason)
+      return restart(request, h, error?.reason, 'resend')
     }
   }
 }
@@ -283,6 +306,19 @@ export const forgottenPasswordNewPasswordController = {
     }
     return newPasswordView(h)
   }
+}
+
+function missingCharacterTypes(password) {
+  const missing = CHARACTER_TYPES.filter(
+    ([, pattern]) => !pattern.test(password)
+  ).map(([type]) => t(`forgottenPassword.error.password.type.${type}`))
+  if (CHARACTER_TYPES.length - missing.length >= MIN_CHARACTER_TYPES) {
+    return null
+  }
+  const last = missing.pop()
+  return missing.length
+    ? `${missing.join(', ')} ${t('forgottenPassword.error.password.or')} ${last}`
+    : last
 }
 
 function newPasswordProblem(password, confirmPassword) {
@@ -302,6 +338,14 @@ function newPasswordProblem(password, confirmPassword) {
   }
   if (password.length > MAX_PASSWORD_LENGTH) {
     return { password: t('forgottenPassword.error.password.tooLong') }
+  }
+  const missing = missingCharacterTypes(password)
+  if (missing) {
+    return {
+      password: t('forgottenPassword.error.password.characterTypes', {
+        missing
+      })
+    }
   }
   if (password !== confirmPassword) {
     return {
@@ -342,7 +386,7 @@ export const forgottenPasswordNewPasswordSubmitController = {
       }
       return newPasswordView(
         h,
-        { error: failureMessage(error?.reason) },
+        { error: failureMessage(error?.reason, 'submit') },
         statusCodes.serviceUnavailable
       )
     }
