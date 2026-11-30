@@ -171,13 +171,17 @@ describe('#post', () => {
 
   test('Handles an unexpected Entra response without a body', async () => {
     vi.spyOn(entraLogger, 'error').mockImplementation(() => {})
-    globalThis.fetch = vi.fn(async () => new Response('not-json', { status: 502 }))
+    globalThis.fetch = vi.fn(
+      async () => new Response('not-json', { status: 502 })
+    )
 
-    await expect(post('initiate', { username: 'user@test.com' })).rejects
-      .toMatchObject({ reason: 'unavailable' })
+    await expect(
+      post('initiate', { username: 'user@test.com' })
+    ).rejects.toMatchObject({ reason: 'unavailable' })
 
     const unexpectedCall = entraLogger.error.mock.calls.find(
-      ([, message]) => message === 'Entra initiate returned an unexpected response'
+      ([, message]) =>
+        message === 'Entra initiate returned an unexpected response'
     )
     expect(unexpectedCall).toBeDefined()
   })
