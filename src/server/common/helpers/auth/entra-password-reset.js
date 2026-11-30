@@ -267,8 +267,10 @@ export async function setNewPassword(request, newPassword) {
         ...pending,
         continuationToken: resetError.continuationToken
       })
-    } else if (!PASSWORD_SUBERRORS.has(resetError.subError)) {
-      // A rejected password can be retried with the same continuation token.
+      throw resetError
+    }
+    // A rejected password can be retried with the same continuation token.
+    if (!PASSWORD_SUBERRORS.has(resetError.subError)) {
       discardPendingPasswordReset(request)
     }
     throw resetError
