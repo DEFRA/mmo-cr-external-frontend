@@ -7,6 +7,7 @@ import { authorityBase, entraSettings } from './entra-config.js'
 export const entraLogger = createLogger().child({ component: 'entra-auth' })
 
 const REQUEST_TIMEOUT_MS = 10000
+const MAX_CAUSE_CHAIN_DEPTH = 5
 const SECRET_RESPONSE_FIELDS = new Set([
   'continuation_token',
   'access_token',
@@ -102,7 +103,11 @@ function transportCauseChain(error) {
   const chain = []
   let cause = error
 
-  for (let depth = 0; cause && depth < 5; depth += 1) {
+  for (
+    let depth = 0;
+    cause && depth < MAX_CAUSE_CHAIN_DEPTH;
+    depth += 1
+  ) {
     chain.push({
       name: cause.name ?? null,
       code: cause.code ?? null,
