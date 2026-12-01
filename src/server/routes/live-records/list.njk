@@ -33,7 +33,7 @@
       <tbody>{% for record in records %}<tr>
         <td class="govuk-table__cell">{% if record.status == "DRAFT" %}<a class="govuk-link" href="/draft?recordId={{ record.id | urlencode }}">{{ record.catchRecordReference }}</a>{% elif recordDetailsEnabled %}<a class="govuk-link" href="/records/{{ record.id | urlencode }}">{{ record.catchRecordReference }}</a>{% else %}{{ record.catchRecordReference }}{% endif %}</td>
         <td class="govuk-table__cell">{{ record.vessel.nameSnapshot }}</td>
-        <td class="govuk-table__cell">{% if recordDetailsEnabled and record.status == "SUBMITTED" %}<a class="govuk-link" href="/records/{{ record.id | urlencode }}">{{ record.trip.dateEnded | formatDate("d MMM yyyy") if record.trip.dateEnded else "Not entered" }}<span class="govuk-visually-hidden"> ({{ record.catchRecordReference }})</span></a>{% else %}{{ record.trip.dateEnded | formatDate("d MMM yyyy") if record.trip.dateEnded else "Not entered" }}{% endif %}</td>
+        <td class="govuk-table__cell">{% if recordDetailsEnabled and record.status == "SUBMITTED" %}<a class="govuk-link" href="/records/{{ record.id | urlencode }}">{{ record.trip.dateEnded | formatDate("d MMM yyyy") if record.trip.dateEnded else t('common.notEntered') }}<span class="govuk-visually-hidden"> ({{ record.catchRecordReference }})</span></a>{% else %}{{ record.trip.dateEnded | formatDate("d MMM yyyy") if record.trip.dateEnded else t('common.notEntered') }}{% endif %}</td>
         <td class="govuk-table__cell">{{ govukTag({
           text: record.displayStatus,
           classes: "app-records-status " + record.statusTagClasses

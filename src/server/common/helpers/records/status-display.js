@@ -62,16 +62,24 @@ export function getStatusDisplay(status) {
   return { ...display, text: display.text() }
 }
 
-export function getRecordDisplayStatus(record) {
+/**
+ * Resolves the language-independent status (e.g. 'submitted') for a record,
+ * so tag colours never depend on the translated label.
+ */
+export function getRecordStatus(record) {
   if (record.status === 'DRAFT') {
-    return t(STATUS_KEYS.draft)
+    return 'draft'
   }
   if (record.status === 'SUBMITTED' && record.displayStatus !== 'Late') {
-    return record.numberOfSubmissions > 1
-      ? t(STATUS_KEYS.amended)
-      : t(STATUS_KEYS.submitted)
+    return record.numberOfSubmissions > 1 ? 'amended' : 'submitted'
   }
-  const statusKey = DISPLAY_STATUS_KEYS[record.displayStatus]
+  return DISPLAY_STATUS_KEYS[record.displayStatus]
+    ? record.displayStatus.toLowerCase()
+    : undefined
+}
 
-  return statusKey ? t(statusKey) : record.displayStatus
+export function getRecordDisplayStatus(record) {
+  const status = getRecordStatus(record)
+
+  return status ? t(STATUS_KEYS[status]) : record.displayStatus
 }
