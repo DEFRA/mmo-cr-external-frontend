@@ -212,6 +212,24 @@ describe('API-backed catch record listing', () => {
     }
   )
 
+  test.each([
+    ['SUBMITTED', 1, 'green', 'Wedi’i gyflwyno'],
+    ['SUBMITTED', 2, 'blue', 'Wedi’i ddiwygio'],
+    ['DRAFT', 1, 'yellow', 'Drafft']
+  ])(
+    'Should keep the %s tag colour in Welsh',
+    async (status, numberOfSubmissions, colour, label) => {
+      items[0].status = status
+      items[0].numberOfSubmissions = numberOfSubmissions
+      const response = await server.inject({
+        url: '/records',
+        headers: { cookie: 'lang=cy' }
+      })
+      const $ = load(response.result)
+      expect($(`tbody .govuk-tag--${colour}`).text().trim()).toBe(label)
+    }
+  )
+
   test('Should show design pagination with a current-page tile and disabled Next on the last page', async () => {
     const response = await server.inject('/records')
     const $ = load(response.result)
@@ -287,6 +305,17 @@ describe('API-backed catch record listing', () => {
     items[0].trip.dateEnded = null
     const response = await server.inject('/records')
     expect(load(response.result)('tbody').text()).toContain('Not entered')
+  })
+
+  test('Should display missing trip dates in Welsh', async () => {
+    items[0].trip.dateEnded = null
+    const response = await server.inject({
+      url: '/records',
+      headers: { cookie: 'lang=cy' }
+    })
+    const tbody = load(response.result)('tbody').text()
+    expect(tbody).toContain('Heb ei nodi')
+    expect(tbody).not.toContain('Not entered')
   })
 
   // A 401 signs the user out instead; see sign-in/entra.test.js.

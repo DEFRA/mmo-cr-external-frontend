@@ -1,4 +1,8 @@
-import { getStatusDisplay, getRecordDisplayStatus } from './status-display.js'
+import {
+  getStatusDisplay,
+  getRecordStatus,
+  getRecordDisplayStatus
+} from './status-display.js'
 
 describe('Frontend lifecycle display', () => {
   test.each([
@@ -17,6 +21,12 @@ describe('Frontend lifecycle display', () => {
       ).toBe(expected)
     }
   )
+
+  test('Should pass through an unrecognised display status without a status key', () => {
+    const record = { status: 'ARCHIVED', displayStatus: 'Archived' }
+    expect(getRecordStatus(record)).toBeUndefined()
+    expect(getRecordDisplayStatus(record)).toBe('Archived')
+  })
 })
 
 describe('#getStatusDisplay', () => {

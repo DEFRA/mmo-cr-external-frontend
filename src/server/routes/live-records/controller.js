@@ -17,6 +17,7 @@ import { recordJourney } from '#/server/common/helpers/journey/catch-record-mapp
 import { buildPagination } from '#/server/common/helpers/records/pagination.js'
 import {
   getStatusDisplay,
+  getRecordStatus,
   getRecordDisplayStatus
 } from '#/server/common/helpers/records/status-display.js'
 import { submittedSummary } from './submitted-summary.js'
@@ -44,12 +45,10 @@ export async function listLiveRecords(request, h) {
         summary.status === 'SUBMITTED' && summary.displayStatus !== 'Late'
           ? await client.getRecord({ catchRecordId: summary.id, correlationId })
           : summary
-      const displayStatus = getRecordDisplayStatus(record)
       return {
         ...record,
-        displayStatus,
-        statusTagClasses: getStatusDisplay(displayStatus.toLowerCase())
-          .tagClasses
+        displayStatus: getRecordDisplayStatus(record),
+        statusTagClasses: getStatusDisplay(getRecordStatus(record)).tagClasses
       }
     })
   )
