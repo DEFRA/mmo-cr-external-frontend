@@ -1,4 +1,5 @@
 import { entraLogger, post } from './entra-client.js'
+import { authorityBase } from './entra-config.js'
 import { config } from '#/config/config.js'
 
 const mockUndiciFetch = vi.hoisted(() => vi.fn())
@@ -49,11 +50,14 @@ describe('#post', () => {
       { base: RESET_BASE, stepPrefix: 'resetpassword:' }
     )
 
-    const successCall = entraLogger.info.mock.calls.find(
-      ([, message]) => message === 'Entra resetpassword:submit succeeded'
+    const successCall = entraLogger.info.mock.calls.find(([, message]) =>
+      message.startsWith('Entra resetpassword:submit succeeded')
     )
     const [logged, message] = successCall
-    expect(message).toBe('Entra resetpassword:submit succeeded')
+    expect(message).toContain(
+      `Entra resetpassword:submit succeeded | method=POST url=${RESET_BASE}submit host=external-tenant.ciamlogin.com`
+    )
+    expect(message).toContain('status=200')
     expect(logged.entra).toMatchObject({
       step: 'resetpassword:submit',
       url: `${RESET_BASE}submit`,
@@ -91,7 +95,16 @@ describe('#post', () => {
     ).rejects.toMatchObject({ subError: 'password_too_weak' })
 
     const [[logged, message]] = entraLogger.warn.mock.calls
-    expect(message).toBe('Entra resetpassword:submit returned invalid_grant')
+    expect(message).toMatch(
+      /^Entra resetpassword:submit returned invalid_grant \| method=POST /
+    )
+    expect(message).toContain('status=400 durationMs=')
+    expect(message).toContain(
+      'error=invalid_grant suberror=password_too_weak error_codes=[399246] error_description="New password is too weak"'
+    )
+    expect(message).toContain(
+      'entraTraceId=trace-1 correlation_id=correlation-1'
+    )
     expect(logged.entra).toMatchObject({ status: 400, response: error })
   })
 
@@ -128,6 +141,34 @@ describe('#post', () => {
       causeCode: 'ECONNREFUSED',
       causeMessage: 'Connection refused'
     })
+  })
+
+  test('Puts the full Entra URL, proxy host and transport causes in the network error message', async () => {
+    config.set('httpProxy', 'http://user:proxy-secret@proxy.test:3128')
+    vi.spyOn(entraLogger, 'error').mockImplementation(() => {})
+    mockUndiciFetch.mockRejectedValue(
+      Object.assign(new TypeError('fetch failed'), {
+        cause: Object.assign(
+          new Error('getaddrinfo ENOTFOUND tenant.ciamlogin.com'),
+          { code: 'ENOTFOUND', syscall: 'getaddrinfo' }
+        )
+      })
+    )
+
+    await expect(
+      post('initiate', { username: 'user@test.com' })
+    ).rejects.toMatchObject({ reason: 'unavailable' })
+
+    const url = `${authorityBase()}initiate`
+    const [[, message]] = entraLogger.error.mock.calls
+    expect(message).toContain(
+      `Entra initiate request failed to reach Entra | method=POST url=${url} host=${new URL(url).host} proxy=http://proxy.test:3128`
+    )
+    expect(message).toContain('causeCode=ENOTFOUND')
+    expect(message).toContain(
+      'causes="TypeError:fetch failed <- Error:ENOTFOUND:getaddrinfo:getaddrinfo ENOTFOUND tenant.ciamlogin.com"'
+    )
+    expect(message).not.toMatch(/proxy-secret|user@test\.com/)
   })
 
   test('Logs nested transport cause details', async () => {
@@ -219,8 +260,8 @@ describe('#post', () => {
     expect(mockUndiciFetch).toHaveBeenCalledOnce()
     const [, init] = mockUndiciFetch.mock.calls[0]
     expect(init.dispatcher).toEqual({ isProxyAgent: true })
-    const startedCall = entraLogger.info.mock.calls.find(
-      ([, message]) => message === 'Entra challenge request started'
+    const startedCall = entraLogger.info.mock.calls.find(([, message]) =>
+      message.startsWith('Entra challenge request started')
     )
     expect(startedCall[0].entra).toMatchObject({
       proxyConfigured: true,
@@ -257,9 +298,8 @@ describe('#post', () => {
       post('initiate', { username: 'user@test.com' })
     ).rejects.toMatchObject({ reason: 'unavailable' })
 
-    const unexpectedCall = entraLogger.error.mock.calls.find(
-      ([, message]) =>
-        message === 'Entra initiate returned an unexpected response'
+    const unexpectedCall = entraLogger.error.mock.calls.find(([, message]) =>
+      message.startsWith('Entra initiate returned an unexpected response')
     )
     expect(unexpectedCall).toBeDefined()
   })

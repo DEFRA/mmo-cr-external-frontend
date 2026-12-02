@@ -20,7 +20,11 @@ export {
   assertAuthenticationConfiguration,
   isBrowserFallbackEnabled
 } from './entra-config.js'
-export { EntraSignInError, signInFailure } from './entra-client.js'
+export {
+  EntraSignInError,
+  logEntraEndpoints,
+  signInFailure
+} from './entra-client.js'
 
 const CHALLENGE_TYPES = 'oob password redirect'
 const PENDING_SIGN_IN_SESSION_KEY = 'entraPendingSignIn'

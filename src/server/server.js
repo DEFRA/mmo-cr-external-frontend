@@ -12,7 +12,10 @@ import { requestLogger } from './plugins/request-logger.js'
 import { sessionCache } from './plugins/session-cache.js'
 import { authGuard } from './plugins/auth-guard.js'
 import { signInThrottle } from './common/helpers/auth/sign-in-throttle.js'
-import { assertAuthenticationConfiguration } from './common/helpers/auth/entra.js'
+import {
+  assertAuthenticationConfiguration,
+  logEntraEndpoints
+} from './common/helpers/auth/entra.js'
 import { getCacheEngine } from './common/helpers/session-cache/cache-engine.js'
 import { secureContext } from '@defra/hapi-secure-context'
 import { contentSecurityPolicy } from './plugins/content-security-policy.js'
@@ -20,6 +23,7 @@ import { metrics } from '@defra/cdp-metrics'
 import { i18n } from './plugins/i18n.js'
 
 export async function createServer() {
+  logEntraEndpoints()
   assertAuthenticationConfiguration()
 
   const server = hapi.server({

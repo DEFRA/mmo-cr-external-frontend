@@ -2,12 +2,26 @@ import { createLogger } from '#/server/common/helpers/logging/logger.js'
 import { config } from '#/config/config.js'
 import { fetch as undiciFetch, ProxyAgent } from 'undici'
 import { getTraceId } from '@defra/hapi-tracing'
-import { authorityBase, entraSettings } from './entra-config.js'
+import {
+  authorityBase,
+  entraSettings,
+  passwordResetBase
+} from './entra-config.js'
 
 export const entraLogger = createLogger().child({ component: 'entra-auth' })
 
 const REQUEST_TIMEOUT_MS = 10000
 const MAX_CAUSE_CHAIN_DEPTH = 5
+const MAX_SUMMARY_VALUE_LENGTH = 300
+const SUMMARY_RESPONSE_FIELDS = [
+  'error',
+  'suberror',
+  'error_codes',
+  'error_description',
+  'challenge_type',
+  'trace_id',
+  'correlation_id'
+]
 const SECRET_RESPONSE_FIELDS = new Set([
   'continuation_token',
   'access_token',
@@ -78,6 +92,108 @@ function proxyDetails() {
   }
 }
 
+function proxySummary() {
+  const details = proxyDetails()
+  if (!details.proxyConfigured) {
+    return 'none'
+  }
+  return details.proxyUrlValid === false
+    ? 'invalid-url'
+    : `${details.proxyProtocol}//${details.proxyHost}`
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).host
+  } catch {
+    return 'invalid-url'
+  }
+}
+
+function summaryValue(value) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  // Strips credentials from any URL (for example an authenticated proxy URL).
+  const safe = text
+    .replace(/(\w+:\/\/)[^/@\s]+@/g, '$1[redacted]@')
+    .replace(/\s+/g, ' ')
+    .slice(0, MAX_SUMMARY_VALUE_LENGTH)
+  return /[\s|"]/.test(safe) ? JSON.stringify(safe) : safe
+}
+
+/**
+ * Builds the searchable `| key=value` suffix for log messages. CDP only ships
+ * the message and ECS fields to OpenSearch, so the nested `entra` object is lost.
+ */
+function messageDetails(fields) {
+  return Object.entries(fields)
+    .filter(
+      ([, value]) => value !== undefined && value !== null && value !== ''
+    )
+    .map(([key, value]) => `${key}=${summaryValue(value)}`)
+    .join(' ')
+}
+
+function withDetails(message, fields) {
+  const details = messageDetails(fields)
+  return details ? `${message} | ${details}` : message
+}
+
+function requestSummary(url, extra = {}) {
+  return {
+    method: 'POST',
+    url,
+    host: hostOf(url),
+    proxy: proxySummary(),
+    traceId: getTraceId() ?? undefined,
+    ...extra
+  }
+}
+
+function responseSummary(body) {
+  if (!body || typeof body !== 'object') {
+    return {}
+  }
+  return Object.fromEntries(
+    SUMMARY_RESPONSE_FIELDS.map((key) => [
+      key === 'trace_id' ? 'entraTraceId' : key,
+      body[key]
+    ])
+  )
+}
+
+function causeSummary(chain) {
+  return chain
+    .map((cause) =>
+      [cause.name, cause.code, cause.syscall, cause.address, cause.port]
+        .filter((part) => part !== null && part !== undefined)
+        .concat(cause.message ? [cause.message] : [])
+        .join(':')
+    )
+    .join(' <- ')
+}
+
+/** Logs the resolved Entra endpoints once at start-up so the real FQDN can be checked in OpenSearch. */
+export function logEntraEndpoints() {
+  const { tenantSubdomain, clientId, redirectUri, postLogoutRedirectUri } =
+    entraSettings()
+  const authority = authorityBase()
+  entraLogger.info(
+    withDetails('Entra endpoints configured', {
+      tenantSubdomain,
+      host: hostOf(authority),
+      initiateUrl: `${authority}initiate`,
+      challengeUrl: `${authority}challenge`,
+      tokenUrl: `${authority}token`,
+      authorizeUrl: `${authority}authorize`,
+      resetPasswordUrl: `${passwordResetBase()}start`,
+      redirectUri,
+      postLogoutRedirectUri,
+      clientId,
+      proxy: proxySummary()
+    })
+  )
+}
+
 function traceFields(step, extra = {}) {
   return {
     traceId: getTraceId() ?? null,
@@ -142,17 +258,30 @@ function logEntraResponse({ step, url, fields, response, body, durationMs }) {
     proxyResponse: proxyResponseDetails(response)
   }
 
+  const summary = withDetails(
+    '',
+    requestSummary(url, {
+      status: response.status,
+      durationMs,
+      contentType: response.headers.get('content-type'),
+      ...responseSummary(body),
+      via: entra.proxyResponse.via,
+      squidError: entra.proxyResponse.squidError,
+      location: entra.proxyResponse.location
+    })
+  )
+
   if (response.ok && body && body.challenge_type !== 'redirect') {
-    entraLogger.info({ entra }, `Entra ${step} succeeded`)
+    entraLogger.info({ entra }, `Entra ${step} succeeded${summary}`)
   } else if (body?.error || body?.challenge_type === 'redirect') {
     entraLogger.warn(
       { entra },
-      `Entra ${step} returned ${body.error ?? 'redirect'}`
+      `Entra ${step} returned ${body.error ?? 'redirect'}${summary}`
     )
   } else {
     entraLogger.error(
       { entra },
-      `Entra ${step} returned an unexpected response`
+      `Entra ${step} returned an unexpected response${summary}`
     )
   }
 }
@@ -193,7 +322,7 @@ function logRequestStarted(step, url, fields) {
         event: 'request_started'
       })
     },
-    `Entra ${step} request started`
+    withDetails(`Entra ${step} request started`, requestSummary(url))
   )
 }
 
@@ -221,13 +350,14 @@ function logNetworkError({ step, url, fields, startedAt, error }) {
   const causeMessage =
     error?.cause?.message ?? error?.message ?? 'Unknown network error'
   const causeChain = transportCauseChain(error)
+  const durationMs = Date.now() - startedAt
   entraLogger.error(
     {
       entra: {
         ...traceFields(step),
         url,
         requestFields: Object.keys(fields),
-        durationMs: Date.now() - startedAt,
+        durationMs,
         event: 'network_error',
         errorName: error?.name,
         errorCode: error?.code ?? null,
@@ -240,7 +370,15 @@ function logNetworkError({ step, url, fields, startedAt, error }) {
         causeChain
       }
     },
-    `Entra ${step} request failed to reach Entra`
+    withDetails(
+      `Entra ${step} request failed to reach Entra`,
+      requestSummary(url, {
+        durationMs,
+        causeCode,
+        causeMessage,
+        causes: causeSummary(causeChain)
+      })
+    )
   )
   return { causeCode, causeMessage, causeChain }
 }

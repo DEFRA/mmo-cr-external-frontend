@@ -118,10 +118,16 @@ function logFailure(request, error, message) {
     causeChain: error?.causeChain
   }
 
+  const details = Object.entries(fields)
+    .filter(([key, value]) => key !== 'causeChain' && value)
+    .map(([key, value]) => `${key}=${String(value).replace(/\s+/g, '_')}`)
+    .join(' ')
+  const summary = details ? `${message} | ${details}` : message
+
   if (error?.reason === signInFailure.unavailable) {
-    request.logger.error(fields, message)
+    request.logger.error(fields, summary)
   } else {
-    request.logger.warn(fields, message)
+    request.logger.warn(fields, summary)
   }
 }
 
@@ -147,9 +153,11 @@ function toBrowserFallback(request, h, email) {
   if (!isBrowserFallbackEnabled()) {
     return null
   }
-  return h
-    .redirect(createBrowserSignInUrl(request, email))
-    .code(statusCodes.seeOther)
+  const target = new URL(createBrowserSignInUrl(request, email))
+  request.logger.info(
+    `Entra browser fallback redirect | method=GET url=${target.origin}${target.pathname} host=${target.host} redirectUri=${target.searchParams.get('redirect_uri')}`
+  )
+  return h.redirect(target.toString()).code(statusCodes.seeOther)
 }
 
 export const signInController = {
