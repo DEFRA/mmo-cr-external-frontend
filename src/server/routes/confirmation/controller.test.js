@@ -87,5 +87,6 @@ describe('#confirmationController', () => {
 
     expect($('.govuk-button').text().trim()).toBe('View your catch records')
     expect($('.govuk-button').attr('href')).toBe('/records')
+    expect($('.govuk-button--secondary')).toHaveLength(0)
   })
 })

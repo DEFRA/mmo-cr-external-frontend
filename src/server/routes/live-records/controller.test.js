@@ -212,12 +212,18 @@ describe('Live catch records and section persistence', () => {
           }
         }
         if (pathname.endsWith('/submission')) {
+          const submissionNumber = record.numberOfSubmissions + 1
           record = {
             ...record,
             status: 'SUBMITTED',
             displayStatus: 'Submitted',
-            numberOfSubmissions: record.numberOfSubmissions + 1,
-            version: record.version + 1
+            numberOfSubmissions: submissionNumber,
+            version: record.version + 1,
+            artifacts: [
+              ...(record.artifacts ?? []),
+              { submissionNumber, type: 'JSON_SNAPSHOT' },
+              { submissionNumber, type: 'PDF_RECEIPT' }
+            ]
           }
           return record
         }
@@ -1186,6 +1192,18 @@ describe('Live catch records and section persistence', () => {
     expect(record.status).toBe('SUBMITTED')
   })
 
+  test('Should hide Download PDF on confirmation when no PDF receipt was returned', async () => {
+    await seed({
+      ...recordJourney(record),
+      submittedRecordId: record.id,
+      submittedPdfSubmissionNumber: null,
+      reference: record.catchRecordReference
+    })
+    const response = await call('GET', '/confirmation')
+    expect(response.statusCode).toBe(200)
+    expect(load(response.result)('a.govuk-button--secondary')).toHaveLength(0)
+  })
+
   test('Should return artifact bytes with controlled attachment headers', async () => {
     const response = await call(
       'GET',
@@ -1199,6 +1217,37 @@ describe('Live catch records and section persistence', () => {
     )
     expect(response.headers['cache-control']).toBe('private, no-store')
   })
+
+  test.each([
+    ['attachment; filename="A1234-submission-1.pdf"', 'A1234-submission-1.pdf'],
+    ['attachment; filename="A1234-submission-1.json"', 'catch-record-1.pdf'],
+    ['attachment; filename="../evil\r\nX: y.pdf"', 'catch-record-1.pdf']
+  ])(
+    'Should use a safe backend artifact filename from %j',
+    async (disposition, expected) => {
+      const upstream = fetchMock.getMockImplementation()
+      fetchMock.mockImplementation(async (url, options) => {
+        const response = await upstream(url, options)
+        return url.endsWith('/submissions/1/pdf')
+          ? {
+              ...response,
+              headers: {
+                get: (name) =>
+                  name === 'content-disposition' ? disposition : null
+              }
+            }
+          : response
+      })
+      const response = await call(
+        'GET',
+        `/records/${record.id}/submissions/1/pdf`
+      )
+      expect(response.statusCode).toBe(200)
+      expect(response.headers['content-disposition']).toBe(
+        `attachment; filename="${expected}"`
+      )
+    }
+  )
 
   test('Should resume the canonical record with its version and association IDs', async () => {
     const actionKey = await openRecord()
@@ -1342,8 +1391,16 @@ describe('Live catch records and section persistence', () => {
     expect(getJourneyState(submitted.request)).toMatchObject({
       catchRecordId: record.id,
       submittedRecordId: record.id,
+      submittedPdfSubmissionNumber: 2,
       reference
     })
+    const confirmation = load((await call('GET', '/confirmation')).result)
+    expect(confirmation('a.govuk-button--secondary').attr('href')).toBe(
+      `/records/${record.id}/submissions/2/pdf`
+    )
+    expect(confirmation('a.govuk-button--secondary').text().trim()).toBe(
+      'Download PDF'
+    )
     expect(submitted.request.yar.get('amendment')).toBeFalsy()
     expect(record.status).toBe('SUBMITTED')
     expect(record.numberOfSubmissions).toBe(2)

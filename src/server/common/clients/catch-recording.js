@@ -7,6 +7,7 @@ import {
   NOT_CONFIGURED_MESSAGE,
   RECORD_STATUSES,
   UNAVAILABLE_MESSAGE,
+  artifactFilename,
   catchRecordState,
   errorFromStatus,
   favouritesPath,
@@ -93,7 +94,10 @@ async function readResponse(response, { method, binary, vesselProfile }) {
     return null
   }
   if (binary) {
-    return { body: Buffer.from(await response.arrayBuffer()) }
+    return {
+      body: Buffer.from(await response.arrayBuffer()),
+      filename: artifactFilename(response.headers?.get?.('content-disposition'))
+    }
   }
   return response.json()
 }

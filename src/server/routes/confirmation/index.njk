@@ -18,7 +18,16 @@
         <li>{{ t('catchRecord.submissionSuccess.bullet.save') }}</li>
       </ul>
 
-      {{ govukButton({ text: t('web.confirmation.index.copy.21.1'), href: "/records" }) }}
+      <div class="govuk-button-group">
+        {{ govukButton({ text: t('web.confirmation.index.copy.21.1'), href: "/records" }) }}
+        {% if pdfHref %}
+          {{ govukButton({
+            text: t('web.confirmation.index.copy.25.1'),
+            href: pdfHref,
+            classes: "govuk-button--secondary"
+          }) }}
+        {% endif %}
+      </div>
     </div>
   </div>
 {% endblock %}

@@ -14,6 +14,9 @@ export const confirmationController = {
       throw Boom.badRequest('Submit your record first')
     }
     const { reference } = liveCatchRecords() ? state : getData('confirmation')
+    const pdfSubmissionNumber = liveCatchRecords()
+      ? state.submittedPdfSubmissionNumber
+      : null
 
     return h.view('confirmation/index', {
       pageTitle: pageTitle(),
@@ -22,7 +25,10 @@ export const confirmationController = {
         href: '/records',
         text: t('header.back')
       },
-      reference
+      reference,
+      pdfHref: pdfSubmissionNumber
+        ? `/records/${encodeURIComponent(state.submittedRecordId)}/submissions/${pdfSubmissionNumber}/pdf`
+        : null
     })
   }
 }

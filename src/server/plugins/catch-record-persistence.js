@@ -111,7 +111,8 @@ async function saveSection(request, section, before, service, progress) {
     version: saved.version,
     submissionKey: null,
     submissionVersion: null,
-    submittedRecordId: null
+    submittedRecordId: null,
+    submittedPdfSubmissionNumber: null
   })
   if (section === 'trip') {
     setJourneyState(request, { catchRecordPendingTrip: false })
