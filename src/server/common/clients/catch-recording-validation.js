@@ -390,7 +390,7 @@ const CONTENT_DISPOSITION_FILENAME = /(?:^|;)\s*filename="([^"]*)"/i
 export function artifactFilename(contentDisposition) {
   const filename =
     typeof contentDisposition === 'string'
-      ? contentDisposition.match(CONTENT_DISPOSITION_FILENAME)?.[1]
+      ? CONTENT_DISPOSITION_FILENAME.exec(contentDisposition)?.[1]
       : undefined
   return filename && SAFE_ARTIFACT_FILENAME.test(filename) ? filename : null
 }
