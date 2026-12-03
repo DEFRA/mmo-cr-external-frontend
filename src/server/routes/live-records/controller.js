@@ -23,6 +23,7 @@ import {
 import { submittedSummary } from './submitted-summary.js'
 import { localizeSummarySections } from '#/server/common/helpers/records/localize-summary.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { isPositiveInteger } from '#/server/common/clients/catch-recording-validation.js'
 
 const RECORD_LIST_LIMIT = 100
 const BACK_LINK_TEXT_KEY = 'header.back'
@@ -218,13 +219,13 @@ export async function downloadArtifact(request, h) {
     submissionNumber,
     correlationId
   })
+  const filename = artifact.filename?.endsWith(`.${artifactType}`)
+    ? artifact.filename
+    : `catch-record-${submissionNumber}.${artifactType}`
   return h
     .response(artifact.body)
     .type(artifactType === 'pdf' ? 'application/pdf' : 'application/json')
-    .header(
-      'Content-Disposition',
-      `attachment; filename="catch-record-${submissionNumber}.${artifactType}"`
-    )
+    .header('Content-Disposition', `attachment; filename="${filename}"`)
     .header('Cache-Control', 'private, no-store')
 }
 
@@ -258,9 +259,22 @@ export async function submitLiveRecord(request, h) {
   setJourneyState(request, {
     version: saved.version,
     submittedRecordId: saved.id,
+    submittedPdfSubmissionNumber: latestPdfSubmissionNumber(saved.artifacts),
     reference: saved.catchRecordReference
   })
   return h.redirect('/confirmation').code(statusCodes.seeOther)
+}
+
+// `artifacts` accumulates across every submission, so the newest receipt has the highest number.
+function latestPdfSubmissionNumber(artifacts) {
+  const numbers = (Array.isArray(artifacts) ? artifacts : [])
+    .filter(
+      (artifact) =>
+        artifact?.type === 'PDF_RECEIPT' &&
+        isPositiveInteger(artifact.submissionNumber)
+    )
+    .map((artifact) => artifact.submissionNumber)
+  return numbers.length ? Math.max(...numbers) : null
 }
 
 async function saveReviewedRecord(request, client, correlationId) {

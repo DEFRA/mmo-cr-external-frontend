@@ -382,6 +382,19 @@ export function validateArtifact(submissionNumber, artifactType) {
   }
 }
 
+// Only a plain `name.ext` survives, so an upstream value can never inject quotes, CRLF or paths
+// into the Content-Disposition header the frontend sends to the browser.
+const SAFE_ARTIFACT_FILENAME = /^[A-Za-z0-9][A-Za-z0-9-]{0,150}\.(pdf|json)$/
+const CONTENT_DISPOSITION_FILENAME = /(?:^|;)\s*filename="([^"]*)"/i
+
+export function artifactFilename(contentDisposition) {
+  const filename =
+    typeof contentDisposition === 'string'
+      ? CONTENT_DISPOSITION_FILENAME.exec(contentDisposition)?.[1]
+      : undefined
+  return filename && SAFE_ARTIFACT_FILENAME.test(filename) ? filename : null
+}
+
 export function hasSkipperNamed(skippers, name) {
   return skippers.some(
     (skipper) => skipper.name.trim().toLowerCase() === name.toLowerCase()

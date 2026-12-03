@@ -5687,6 +5687,14 @@
       "state": "needs_review"
     }
   },
+  "web.confirmation.index.copy.25.1": {
+    "comment": "User-facing string from src/server/routes/confirmation/index.njk at line 25. Welsh translation is not yet available; English is shown until professional translation.",
+    "en": "Download PDF",
+    "cy": {
+      "value": "Lawrlwytho PDF",
+      "state": "needs_review"
+    }
+  },
   "web.departure-port.controller.js.copy.27.1": {
     "comment": "User-facing text from src/server/routes/departure-port/controller.js at line 27. Welsh translation requires professional review.",
     "en": "Select the port you set off from",

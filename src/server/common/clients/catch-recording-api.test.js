@@ -119,8 +119,37 @@ describe('Catch Recording complete API client', () => {
       artifactType: 'pdf'
     })
     expect(result.body).toEqual(Buffer.from('%PDF-test'))
+    expect(result.filename).toBeNull()
     expect(fetchFn.mock.calls[0][0]).toContain('/submissions/1/pdf')
   })
+
+  test.each([
+    ['attachment; filename="A1234-submission-2.pdf"', 'A1234-submission-2.pdf'],
+    ['inline; filename="A1234-submission-2.json"', 'A1234-submission-2.json'],
+    ['attachment; filename="../etc/passwd.pdf"', null],
+    ['attachment; filename="a"b.pdf"', null],
+    ['attachment; filename=unquoted.pdf', null],
+    ['attachment; filename="report.exe"', null],
+    [null, null]
+  ])(
+    'Should only keep a safe artifact filename from %j',
+    async (disposition, expected) => {
+      const { client, fetchFn } = setup()
+      fetchFn.mockResolvedValue({
+        status: 200,
+        headers: {
+          get: (name) => (name === 'content-disposition' ? disposition : null)
+        },
+        arrayBuffer: async () => Buffer.from('%PDF-test')
+      })
+      const result = await client.downloadArtifact({
+        ...input,
+        submissionNumber: 2,
+        artifactType: 'pdf'
+      })
+      expect(result.filename).toBe(expected)
+    }
+  )
 
   test.each([400, 401, 403, 404, 409, 412, 422, 500, 503])(
     'Should surface upstream status %s without retrying',
