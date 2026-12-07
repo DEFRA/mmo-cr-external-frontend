@@ -2031,14 +2031,6 @@
       "state": "needs_review"
     }
   },
-  "forgottenPassword.error.limited": {
-    "comment": "Error when too many reset codes have been requested for one address.",
-    "en": "You have requested too many reset codes. Wait 15 minutes, then try again.",
-    "cy": {
-      "value": "Rydych wedi gofyn am ormod o godau ailosod. Arhoswch 15 munud, yna rhowch gynnig arall arni.",
-      "state": "needs_review"
-    }
-  },
   "forgottenPassword.error.notConfirmed": {
     "comment": "Error when Entra accepted the new password but did not confirm it was saved in time.",
     "en": "We could not confirm that your new password was saved. Try signing in with your new password. If that does not work, reset your password again.",

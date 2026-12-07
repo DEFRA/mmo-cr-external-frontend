@@ -11,7 +11,6 @@ import {
   startPasswordReset,
   verifyPasswordResetCode
 } from '#/server/common/helpers/auth/entra-password-reset.js'
-import { recordPasswordResetRequest } from '#/server/common/helpers/auth/sign-in-throttle.js'
 
 export const START_PATH = '/forgotten-password'
 export const CODE_PATH = '/forgotten-password/code'
@@ -203,16 +202,6 @@ export const forgottenPasswordSubmitController = {
   async handler(request, h) {
     const { email } = request.payload
 
-    if (await recordPasswordResetRequest(request, email)) {
-      request.logger.warn('Password reset requests limited for this address')
-      return startView(
-        request,
-        h,
-        { email, error: t('forgottenPassword.error.limited') },
-        statusCodes.tooManyRequests
-      )
-    }
-
     try {
       await startPasswordReset(request, email)
       return h.redirect(CODE_PATH).code(statusCodes.seeOther)
@@ -276,19 +265,8 @@ export const forgottenPasswordCodeSubmitController = {
 
 export const forgottenPasswordResendController = {
   async handler(request, h) {
-    const pending = getPendingPasswordReset(request)
-    if (!pending) {
+    if (!getPendingPasswordReset(request)) {
       return restart(request, h, passwordResetFailure.expired)
-    }
-
-    if (await recordPasswordResetRequest(request, pending.email)) {
-      request.logger.warn('Password reset requests limited for this address')
-      return codeView(
-        request,
-        h,
-        { error: t('forgottenPassword.error.limited') },
-        statusCodes.tooManyRequests
-      )
     }
 
     try {

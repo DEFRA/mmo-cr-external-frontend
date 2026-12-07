@@ -25,7 +25,6 @@ const entraResponses = {
 const cookieFrom = (response, fallback) =>
   response.headers['set-cookie']?.[0]?.split(';')[0] ?? fallback
 
-// Reset requests are rate limited per address, so each journey uses its own.
 let emailCount = 0
 const uniqueEmail = () => `person${++emailCount}@example.com`
 
@@ -302,20 +301,16 @@ describe('Forgotten password journey', () => {
     expect(response.headers.location).toBe('/sign-in')
   })
 
-  test('Should limit how many reset codes one address can request', async () => {
+  test('Should not limit how many reset codes one address can request', async () => {
     const email = uniqueEmail()
     const responses = []
     for (let request = 0; request < 6; request++) {
       responses.push((await startReset(email)).response)
     }
-    const limited = responses.at(-1)
 
-    expect(responses.slice(0, 5).map((r) => r.statusCode)).toEqual(
-      Array(5).fill(statusCodes.seeOther)
+    expect(responses.map((r) => r.statusCode)).toEqual(
+      Array(6).fill(statusCodes.seeOther)
     )
-    expect(limited.statusCode).toBe(statusCodes.tooManyRequests)
-    expect(load(limited.result)('.govuk-error-summary').text()).toContain(
-      'You have requested too many reset codes'
-    )
+    expect(responses.at(-1).headers.location).toBe('/forgotten-password/code')
   })
 })
