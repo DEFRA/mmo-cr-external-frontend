@@ -4663,6 +4663,14 @@
       "state": "needs_review"
     }
   },
+  "speciesSelection.error.selectAtLeastOne": {
+    "comment": "Validation error when no species has been selected.",
+    "en": "Select at least one species",
+    "cy": {
+      "value": "Dewiswch o leiaf un rhywogaeth",
+      "state": "needs_review"
+    }
+  },
   "speciesSelection.error.selectCaughtOnTrip": {
     "comment": "Error when the add-species search does not match during a catch record journey.",
     "en": "Select the species caught on this trip",

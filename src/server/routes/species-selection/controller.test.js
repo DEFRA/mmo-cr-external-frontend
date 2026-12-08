@@ -379,6 +379,24 @@ describe('#speciesSelectionSubmitController', () => {
     expect($('.govuk-error-summary a').attr('href')).toBe('#speciesIds')
   })
 
+  test('Should show the no-species validation errors in Welsh', async () => {
+    const { statusCode, result } = await server.inject({
+      method: 'POST',
+      url: '/species-selection',
+      headers: { cookie: 'lang=cy' },
+      payload: { speciesAction: 'continue' }
+    })
+    const $ = load(result)
+    const errorText = 'Dewiswch o leiaf un rhywogaeth'
+
+    expect(statusCode).toBe(statusCodes.badRequest)
+    expect($('.govuk-error-summary__title').text().trim()).toBe(
+      'Mae problem wedi codi'
+    )
+    expect($('.govuk-error-summary a').text().trim()).toBe(errorText)
+    expect($('#speciesIds-error').text()).toContain(errorText)
+  })
+
   test('Should ignore an unknown speciesId rather than error', async () => {
     const { statusCode, result } = await server.inject({
       method: 'POST',
