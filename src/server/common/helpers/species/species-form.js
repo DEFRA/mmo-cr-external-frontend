@@ -1,3 +1,5 @@
+import { t } from '#/server/common/helpers/i18n/translator.js'
+
 export const ERROR_SUMMARY_TITLE = 'There is a problem'
 
 // Strips the trailing " (CODE)" suffix, e.g. "Atlantic cod (COD)" -> "Atlantic cod".
@@ -46,11 +48,11 @@ export function speciesWeightFromPayload(payload, field, speciesOption) {
 }
 
 export function noSpeciesSelectedError() {
-  const errorText = 'Select at least one species'
+  const errorText = t('speciesSelection.error.selectAtLeastOne')
 
   return {
     errorSummary: {
-      titleText: ERROR_SUMMARY_TITLE,
+      titleText: t('common.errorSummary.title'),
       errorList: [{ text: errorText, href: '#speciesIds' }]
     },
     fieldErrors: { speciesIds: errorText }
