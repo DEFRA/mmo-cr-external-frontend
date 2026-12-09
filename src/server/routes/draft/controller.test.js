@@ -97,7 +97,7 @@ describe('Saved draft actions', () => {
       actionKey
     })
     expect(response.statusCode).toBe(303)
-    expect(response.headers.location).toBe('/records')
+    expect(response.headers.location).toBe('/select-vessel')
     expect(fetchMock.mock.calls[1]).toEqual([
       `https://service.test/v1/catch-records/${record.id}`,
       expect.objectContaining({
@@ -114,7 +114,7 @@ describe('Saved draft actions', () => {
   })
 
   test.each([true, false])(
-    'Should clear only the matching active journey, matching=%s',
+    'Should start a fresh journey after deleting, matching active record=%s',
     async (matching) => {
       await call('POST', '/test/draft-state', {
         catchRecordId: matching ? record.id : 'another-record',
@@ -126,9 +126,8 @@ describe('Saved draft actions', () => {
         actionKey
       })
       expect(response.statusCode).toBe(303)
-      expect(getJourneyState(response.request)).toEqual(
-        matching ? {} : { catchRecordId: 'another-record', version: 3 }
-      )
+      expect(response.headers.location).toBe('/select-vessel')
+      expect(getJourneyState(response.request)).toEqual({})
     }
   )
 
@@ -174,7 +173,7 @@ describe('Saved draft actions', () => {
       actionKey
     })
     expect(response.statusCode).toBe(303)
-    expect(response.headers.location).toBe('/trip-date')
+    expect(response.headers.location).toBe('/check-answers')
     expect(getJourneyState(response.request)).toMatchObject({
       catchRecordId: record.id,
       version: 5,

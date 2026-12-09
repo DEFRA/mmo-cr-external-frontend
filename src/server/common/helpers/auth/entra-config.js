@@ -1,6 +1,6 @@
 import { config } from '#/config/config.js'
 
-const OIDC_SCOPES = 'openid'
+const OIDC_SCOPES = 'openid profile'
 const GUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SUBDOMAIN_PATTERN = /^[a-z0-9][a-z0-9-]*$/i

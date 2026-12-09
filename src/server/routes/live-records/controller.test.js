@@ -384,6 +384,23 @@ describe('Live catch records and section persistence', () => {
         .map((_, item) => $(item).text())
         .get()
     ).toEqual(['Personal details', 'Vessel details'])
+    const personal = (key) =>
+      $('.govuk-summary-list__row')
+        .filter(
+          (_, row) =>
+            $(row).find('.govuk-summary-list__key').text().trim() === key
+        )
+        .first()
+        .find('.govuk-summary-list__value')
+        .html()
+        .trim()
+    expect(personal('Email address')).toBe(
+      '<span class="app-account__email">skipper@example.com</span>'
+    )
+    expect(personal('Vessel owned')).toBe('TEST VESSEL<br>SECOND VESSEL')
+    expect(personal('Address')).toBe('Not entered')
+    expect(personal('Contact number')).toBe('Not entered')
+    expect(account.result).not.toContain('john.smith@email.com')
     for (const id of ['vessel-1', 'vessel-2']) {
       expect(
         $(`a[href="/add-gear?return=/account&vesselId=${id}"]`)
@@ -415,16 +432,9 @@ describe('Live catch records and section persistence', () => {
     const gearPath = '/add-gear?return=/account&vesselId=vessel-2'
     const gearPage = await call('GET', gearPath)
     expect(gearPage.statusCode).toBe(200)
+    // Favourites never ask measurements; they are asked when the gear is used on a trip.
     const gear = await call('POST', gearPath, { gear: 'Test gear' })
-    expect(gear.headers.location).toContain('vesselId=vessel-2')
-    const invalid = await call('POST', gear.headers.location, {
-      'measurement-1': '-1'
-    })
-    expect(invalid.statusCode).toBe(400)
-    const measured = await call('POST', gear.headers.location, {
-      'measurement-1': '12'
-    })
-    expect(measured.statusCode).toBe(303)
+    expect(gear.headers.location).toBe('/account')
     const skipper = await call('POST', '/add-skipper?vesselId=vessel-2', {
       wantsToAddSkipper: 'yes'
     })
@@ -514,15 +524,15 @@ describe('Live catch records and section persistence', () => {
     expect(saved.statusCode).toBe(403)
   })
 
-  test('Should keep interleaved gear measurements and skipper confirmations scoped to their account vessels', async () => {
+  test('Should keep interleaved gear favourites and skipper confirmations scoped to their account vessels', async () => {
     await seed()
     await call('POST', '/sign-in')
     await call('GET', '/account')
     const gearPath = (id) => `/add-gear?return=/account&vesselId=${id}`
     for (const id of ['vessel-1', 'vessel-2']) {
-      expect(
-        (await call('POST', gearPath(id), { gear: 'Test gear' })).statusCode
-      ).toBe(303)
+      const gear = await call('POST', gearPath(id), { gear: 'Test gear' })
+      expect(gear.statusCode).toBe(303)
+      expect(gear.headers.location).toBe('/account')
       expect(
         (
           await call('POST', `/skipper-details?vesselId=${id}`, {
@@ -532,14 +542,7 @@ describe('Live catch records and section persistence', () => {
         ).statusCode
       ).toBe(303)
     }
-    for (const [id, measurement] of [
-      ['vessel-2', '22'],
-      ['vessel-1', '11']
-    ]) {
-      const saved = await call('POST', `${gearPath(id)}&step=measurements`, {
-        'measurement-1': measurement
-      })
-      expect(saved.statusCode).toBe(303)
+    for (const id of ['vessel-2', 'vessel-1']) {
       const confirmed = await call('POST', `/skipper-check?vesselId=${id}`, {
         confirmSkipper: 'true'
       })
@@ -550,9 +553,9 @@ describe('Live catch records and section persistence', () => {
     const lists = $('main .app-account-summary-list')
     expect(lists.eq(1).text()).toContain('First Skipper')
     expect(lists.eq(1).text()).not.toContain('Second Skipper')
-    expect(lists.eq(1).text()).toContain('11')
+    expect(lists.eq(1).text()).toContain('Test gear')
     expect(lists.eq(2).text()).toContain('Second Skipper')
-    expect(lists.eq(2).text()).toContain('22')
+    expect(lists.eq(2).text()).toContain('Test gear')
     const removed = await call('POST', '/remove-skipper?vesselId=vessel-1', {
       skipperIds: 'skipper-1'
     })
@@ -904,7 +907,7 @@ describe('Live catch records and section persistence', () => {
     const before = structuredClone(record)
     const listed = await call('GET', '/records')
     const $list = load(listed.result)
-    const dateLink = $list('tbody tr').first().find('td').eq(2).find('a')
+    const dateLink = $list('tbody tr').first().find('td').eq(0).find('a')
     expect(dateLink.text()).toContain('2 Jun 2026')
     expect(dateLink.attr('href')).toBe(`/records/${record.id}`)
     const response = await call('GET', dateLink.attr('href'))
@@ -1255,7 +1258,7 @@ describe('Live catch records and section persistence', () => {
       actionKey
     })
     expect(response.statusCode).toBe(303)
-    expect(response.headers.location).toBe('/trip-date')
+    expect(response.headers.location).toBe('/check-answers')
     expect(getJourneyState(response.request)).toMatchObject(
       recordJourney(record)
     )
@@ -1309,7 +1312,7 @@ describe('Live catch records and section persistence', () => {
       expect(response.statusCode).toBe(200)
       return load(response.result)('tbody .govuk-tag').text().trim()
     }
-    expect(await listedStatus()).toBe('Submitted')
+    expect(await listedStatus()).toBe('Received')
     const reasonPath = `/records/${record.id}/edit-reason`
     const reviewPath = `/records/${record.id}/edit-review`
     const unopened = await call('GET', reviewPath)
@@ -1736,7 +1739,7 @@ describe('Live catch records and section persistence', () => {
       expect(getJourneyState(confirmation.request)).toMatchObject({
         favouritePortIds: ['port-1'],
         favouriteGearIds: ['gear-1'],
-        favouriteGearMeasurements: { 'gear-1': { 'measurement-1': 12 } },
+        favouriteGearMeasurements: {},
         favouriteSpeciesIds: ['species-1']
       })
       expect(record.gears[0]).toMatchObject({
@@ -2381,7 +2384,7 @@ describe('Live catch records and section persistence', () => {
     ).toBe(true)
   })
 
-  test('Should save journey gear, measurements, species and ports to favourites so the account page shows them', async () => {
+  test('Should save journey gear, species and ports to favourites without the trip measurements', async () => {
     await seed({
       ...recordJourney(record),
       selectedGearIds: [],
@@ -2417,7 +2420,7 @@ describe('Live catch records and section persistence', () => {
     expect(getJourneyState(added.request)).toMatchObject({
       ...preferences,
       favouriteGearIds: ['gear-1'],
-      favouriteGearMeasurements: { 'gear-1': { 'measurement-1': 12 } },
+      favouriteGearMeasurements: {},
       journeyGearIds: ['gear-1'],
       gearMeasurementDetails: { 'gear-1': { 'measurement-1': 12 } }
     })
@@ -2467,7 +2470,7 @@ describe('Live catch records and section persistence', () => {
     expect(port.statusCode).toBe(303)
     const savedPreferences = {
       favouriteGearIds: ['gear-1'],
-      favouriteGearMeasurements: { 'gear-1': { 'measurement-1': 12 } },
+      favouriteGearMeasurements: {},
       favouriteSpeciesIds: ['species-2', 'species-1'],
       favouritePortIds: ['port-2', 'port-1']
     }
@@ -2485,7 +2488,7 @@ describe('Live catch records and section persistence', () => {
         .find('.govuk-summary-list__value')
         .text()
     expect(accountValue('Gear onboard')).toContain('Test gear')
-    expect(accountValue('Gear onboard')).toContain('Length: 12')
+    expect(accountValue('Gear onboard')).not.toContain('Length: 12')
     expect(accountValue('Species caught')).toContain('Haddock')
     expect(accountValue('Species caught')).toContain('Cod')
     expect(accountValue('Ports used')).toContain('Second port')
@@ -2610,13 +2613,11 @@ describe('Live catch records and section persistence', () => {
     expect(getJourneyState(trip.request).favouriteGearIds).toEqual(['gear-1'])
   })
 
-  test('Should prefill account favourite measurements when selecting gear on a new journey', async () => {
+  test('Should ask the measurements on the trip for gear added to favourites without them', async () => {
     const path = '/add-gear?return=/account&vesselId=vessel-1'
-    await call('POST', path, { gear: 'Test gear' })
-    const saved = await call('POST', `${path}&step=measurements`, {
-      'measurement-1': '12'
-    })
+    const saved = await call('POST', path, { gear: 'Test gear' })
     expect(saved.statusCode).toBe(303)
+    expect(saved.headers.location).toBe('/account')
     await call('POST', '/records/new')
     const selected = await call('POST', '/select-vessel', {
       vesselId: 'vessel-1'
@@ -2630,7 +2631,7 @@ describe('Live catch records and section persistence', () => {
     expect(choices.statusCode).toBe(200)
     expect(
       load(choices.result)('input[name="gear-1-measurement-1"]').val()
-    ).toBe('12')
+    ).toBeUndefined()
     const submitted = await call('POST', '/gear-selection', {
       gearIds: 'gear-1',
       'gear-1-measurement-1': '12'
@@ -2661,18 +2662,11 @@ describe('Live catch records and section persistence', () => {
     ).toBe('')
   })
 
-  test('Should save gear measurements only after validation and isolate them when changing vessels', async () => {
+  test('Should save favourite gear without measurements and isolate it when changing vessels', async () => {
     const path = '/add-gear?return=/account&vesselId=vessel-1'
-    await call('POST', path, { gear: 'Test gear' })
-    const invalid = await call('POST', `${path}&step=measurements`, {
-      'measurement-1': '-1'
-    })
-    expect(invalid.statusCode).toBe(400)
-    expect(getJourneyState(invalid.request).favouriteGearIds).toEqual([])
-    const saved = await call('POST', `${path}&step=measurements`, {
-      'measurement-1': '12'
-    })
+    const saved = await call('POST', path, { gear: 'Test gear' })
     expect(saved.statusCode).toBe(303)
+    expect(saved.headers.location).toBe('/account')
     await seed({ selectedVesselId: 'vessel-2' })
     const selection = await call('GET', '/gear-selection')
     expect(getJourneyState(selection.request)).toMatchObject({
@@ -2684,7 +2678,7 @@ describe('Live catch records and section persistence', () => {
       getJourneyState((await call('GET', '/gear-selection')).request)
     ).toMatchObject({
       favouriteGearIds: ['gear-1'],
-      favouriteGearMeasurements: { 'gear-1': { 'measurement-1': 12 } }
+      favouriteGearMeasurements: {}
     })
     expect(
       fetchMock.mock.calls.filter(([, options]) => options.method === 'POST')

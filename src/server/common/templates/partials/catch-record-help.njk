@@ -2,7 +2,6 @@
 
 {% call govukDetails({
   summaryText: t('home.howToRecord.title'),
-  open: true,
   id: "help-with-catch-recording"
 }) %}
   <h2 class="govuk-heading-s">{{ t('helpPanel.copy.01') }}</h2>
@@ -40,23 +39,18 @@
 {% endcall %}
 
 {% call govukDetails({
-  summaryText: t('home.help.title'),
-  open: true
+  summaryText: t('home.help.title')
 }) %}
-  <p class="govuk-body"><strong>{{ t('helpPanel.copy.16') }}</strong></p>
-  <p class="govuk-body">{{ t('helpPanel.copy.17') }}</p>
-  <p class="govuk-body"><strong>{{ t('helpPanel.copy.18') }}</strong></p>
-  <p class="govuk-body">{{ t('helpPanel.copy.19') }}</p>
-  <p class="govuk-body"><strong>{{ t('helpPanel.copy.20') }}</strong></p>
-  <p class="govuk-body">{{ t('helpPanel.copy.21') }}</p>
-  <p class="govuk-body"><strong>{{ t('helpPanel.copy.22') }}</strong></p>
-  <p class="govuk-body">
-    {{ t('helpPanel.copy.23') }}
-  </p>
-  <p class="govuk-body">
-    <a class="govuk-link" href="/">
-      {{ t('helpPanel.copy.24') }}
-    </a>
-    {{ t('helpPanel.copy.25') }}
-  </p>
+  {% for status in [
+    { label: 'records.status.unsent', description: 'helpPanel.status.unsent' },
+    { label: 'records.status.submitted', description: 'helpPanel.status.received' },
+    { label: 'records.status.amended', description: 'helpPanel.status.amended' },
+    { label: 'records.status.late', description: 'helpPanel.status.late' },
+    { label: 'records.status.draft', description: 'helpPanel.status.draft' }
+  ] %}
+    <p class="govuk-body" data-testid="app-status-help">
+      {{ t(status.label) }}<br>
+      {{ t(status.description) }}
+    </p>
+  {% endfor %}
 {% endcall %}

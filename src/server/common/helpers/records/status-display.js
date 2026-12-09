@@ -32,7 +32,7 @@ const STATUS_DISPLAY = {
   },
   draft: {
     text: () => t(STATUS_KEYS.draft),
-    tagClasses: 'govuk-tag--yellow'
+    tagClasses: 'govuk-tag--grey'
   },
   unsent: {
     text: () => t(STATUS_KEYS.unsent),

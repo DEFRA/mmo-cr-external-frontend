@@ -8,7 +8,7 @@ describe('Frontend lifecycle display', () => {
   test.each([
     ['DRAFT', 'Amended', 1, 'Draft'],
     ['DRAFT', 'Amended', 3, 'Draft'],
-    ['SUBMITTED', 'Submitted', 1, 'Submitted'],
+    ['SUBMITTED', 'Submitted', 1, 'Received'],
     ['SUBMITTED', 'Submitted', 2, 'Amended'],
     ['SUBMITTED', 'Submitted', 3, 'Amended'],
     ['SUBMITTED', 'Late', 2, 'Late'],
@@ -30,9 +30,9 @@ describe('Frontend lifecycle display', () => {
 })
 
 describe('#getStatusDisplay', () => {
-  test('Should show a green Submitted tag', () => {
+  test('Should show a green Received tag', () => {
     expect(getStatusDisplay('submitted')).toEqual({
-      text: 'Submitted',
+      text: 'Received',
       tagClasses: 'govuk-tag--green'
     })
   })
@@ -51,10 +51,10 @@ describe('#getStatusDisplay', () => {
     })
   })
 
-  test('Should show a yellow Draft tag', () => {
+  test('Should show a grey Draft tag', () => {
     expect(getStatusDisplay('draft')).toEqual({
       text: 'Draft',
-      tagClasses: 'govuk-tag--yellow'
+      tagClasses: 'govuk-tag--grey'
     })
   })
 

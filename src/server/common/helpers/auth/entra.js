@@ -116,8 +116,18 @@ function accountFromTokenResponse(tokens, { email, nonce } = {}) {
   return {
     userId: claims.oid ?? claims.sub,
     email: claims.email ?? email ?? claims.preferred_username ?? null,
-    name: claims.name ?? null
+    name: displayName(claims.name) ?? fullName(claims)
   }
+}
+
+// External ID sets the display name to "unknown" when sign-up does not collect one.
+function displayName(name) {
+  const trimmed = name?.trim()
+  return trimmed && trimmed.toLowerCase() !== 'unknown' ? trimmed : null
+}
+
+function fullName({ given_name: givenName, family_name: familyName }) {
+  return [givenName, familyName].filter(Boolean).join(' ') || null
 }
 
 function apiTokensFrom(tokens) {

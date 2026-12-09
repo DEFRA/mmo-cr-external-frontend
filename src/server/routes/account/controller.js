@@ -1,7 +1,10 @@
 import { t } from '#/server/common/helpers/i18n/translator.js'
 
 import { getData } from '#/server/common/data/get-data.js'
-import { isSignedIn } from '#/server/common/helpers/auth/session.js'
+import {
+  getSignedInAccount,
+  isSignedIn
+} from '#/server/common/helpers/auth/session.js'
 import {
   getJourneyState,
   setJourneyState,
@@ -39,15 +42,17 @@ function row(key, value, href, actionText, visuallyHiddenText) {
   return {
     key: { text: key },
     value: { html: value },
-    actions: {
-      items: [
-        {
-          href,
-          text: actionText,
-          visuallyHiddenText
-        }
-      ]
-    }
+    ...(href && {
+      actions: {
+        items: [
+          {
+            href,
+            text: actionText,
+            visuallyHiddenText
+          }
+        ]
+      }
+    })
   }
 }
 
@@ -67,6 +72,7 @@ function escapeHtml(value) {
 function buildPersonalDetailsSection(account, vesselLabel) {
   return {
     heading: t('account.personalDetails.heading'),
+    classes: 'app-account-summary-list--personal',
     rows: [
       row(
         t('signIn.email.label'),
@@ -96,13 +102,7 @@ function buildPersonalDetailsSection(account, vesselLabel) {
         t(CHANGE_LINK_KEY),
         t('account.row.vesselsSkipperOf.hidden')
       ),
-      row(
-        t('account.row.address.key'),
-        joinLines(account.addressLines),
-        '/change-address',
-        t(CHANGE_LINK_KEY),
-        t('account.row.address.hidden')
-      ),
+      row(t('account.row.address.key'), joinLines(account.addressLines)),
       row(
         t('account.row.contactNumber.key'),
         account.contactNumber,
@@ -316,10 +316,28 @@ function accountErrorContext(error) {
   }
 }
 
+// Entra supplies only the email address; passwords are never readable, and address and
+// contact number have no source yet. Vessels come from the same list as Vessel details.
+function liveAccountDetails(request, account, vessels) {
+  const notEntered = t('common.notEntered')
+  return {
+    ...account,
+    email: `<span class="app-account__email">${escapeHtml(getSignedInAccount(request)?.email ?? notEntered)}</span>`,
+    addressLines: [notEntered],
+    contactNumber: notEntered,
+    vesselsOwned: vessels.length
+      ? joinLines(
+          vessels.map((vessel) =>
+            escapeHtml(vesselDisplayName(vessel.name, vessel.pln))
+          )
+        )
+      : notEntered
+  }
+}
+
 async function liveAccountView(request, h) {
-  const account = getData('account')
-  const example = getData('selectVessel')
   const vessels = await getVesselCatalogue()
+  const account = liveAccountDetails(request, getData('account'), vessels)
   const vesselSections = await Promise.all(
     vessels.map((item) => buildLiveVesselSection(request, account, item))
   )
@@ -328,10 +346,7 @@ async function liveAccountView(request, h) {
     heading: accountPageTitle(),
     backLink: { href: '/records', text: t('header.back') },
     sections: [
-      buildPersonalDetailsSection(
-        account,
-        `${example.name} (${example.registration})`
-      ),
+      buildPersonalDetailsSection(account, account.vesselsOwned),
       ...vesselSections.map((section, index) => ({
         ...section,
         heading: index === 0 ? t('account.vesselDetails.heading') : ''

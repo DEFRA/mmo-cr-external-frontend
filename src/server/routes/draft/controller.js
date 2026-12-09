@@ -8,7 +8,10 @@ import {
   catchRecordService,
   liveCatchRecords
 } from '#/server/common/helpers/journey/catch-record-service.js'
-import { getJourneyState } from '#/server/common/helpers/journey/navigation.js'
+import {
+  getJourneyState,
+  resumeDraftPath
+} from '#/server/common/helpers/journey/navigation.js'
 import { recordJourney } from '#/server/common/helpers/journey/catch-record-mapping.js'
 
 const errorText = () => t('catchRecord.draftAction.validation.none')
@@ -125,11 +128,10 @@ export const draftSubmitController = {
         version: action.version,
         correlationId
       })
-      if (getJourneyState(request).catchRecordId === action.id) {
-        request.yar.set('journey', {})
-      }
+      // Deleting a draft starts a fresh catch record, as "Create a new catch record" does.
+      request.yar.set('journey', {})
       request.yar.clear('draftAction')
-      return h.redirect('/records').code(statusCodes.seeOther)
+      return h.redirect('/select-vessel').code(statusCodes.seeOther)
     }
     if (!liveCatchRecords()) {
       throw Boom.conflict(t('catchRecord.error.liveSavingRequired'), {
@@ -147,6 +149,6 @@ export const draftSubmitController = {
     }
     request.yar.set('journey', recordJourney(record))
     request.yar.clear('draftAction')
-    return h.redirect('/trip-date').code(statusCodes.seeOther)
+    return h.redirect(resumeDraftPath(request)).code(statusCodes.seeOther)
   }
 }

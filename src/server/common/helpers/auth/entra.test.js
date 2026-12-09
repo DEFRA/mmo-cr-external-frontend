@@ -182,7 +182,8 @@ describe('#getAccessToken', () => {
     expect(Object.fromEntries(new URLSearchParams(init.body))).toMatchObject({
       grant_type: 'refresh_token',
       refresh_token: 'refresh-token',
-      scope: 'openid offline_access api://catch-recording/access_as_user'
+      scope:
+        'openid profile offline_access api://catch-recording/access_as_user'
     })
     expect(request.stored()).toMatchObject({
       accessToken: 'new-token',

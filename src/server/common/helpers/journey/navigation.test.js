@@ -4,6 +4,7 @@ import {
   backForSpeciesSelection,
   getJourneyState,
   resolveNextPath,
+  resumeDraftPath,
   safeReturnPath,
   setJourneyState
 } from './navigation.js'
@@ -290,4 +291,103 @@ describe('#resolveNextPath', () => {
       )
     ).toBe('/gear-selection')
   })
+})
+
+describe('#resumeDraftPath', () => {
+  const trip = {
+    tripSameDate: false,
+    departureDate: '2026-06-01',
+    returnDate: '2026-06-02',
+    departurePort: 'GBABC',
+    returnPort: 'GBABC'
+  }
+  const completeGear = {
+    selectedGearIds: ['gear-1'],
+    catchDetailsByGearId: {
+      'gear-1': {
+        statAreaBranch: 'direct',
+        selectedStatisticalArea: '30E5',
+        selectedSpeciesIds: ['species-1'],
+        speciesWeights: { 'species-1': { weightAboveMinimum: 12.5 } }
+      }
+    }
+  }
+  const resumeFrom = (journey) =>
+    resumeDraftPath({
+      path: '/draft',
+      query: {},
+      yar: { get: (key) => (key === 'journey' ? journey : undefined) }
+    })
+
+  test.each([
+    ['an empty draft', {}, '/trip-date'],
+    [
+      'a multi-day trip without dates',
+      { tripSameDate: false },
+      '/trip-departure-date'
+    ],
+    [
+      'a multi-day trip without a return date',
+      { tripSameDate: false, departureDate: '2026-06-01' },
+      '/trip-return-date'
+    ],
+    [
+      'a same-day trip without ports',
+      { tripSameDate: true },
+      '/departure-port'
+    ],
+    [
+      'a trip without a return port',
+      { ...trip, returnPort: undefined },
+      '/return-port'
+    ],
+    [
+      'a saved trip without gear',
+      { ...trip, selectedGearIds: [] },
+      '/gear-selection'
+    ],
+    [
+      'gear without a statistical area',
+      {
+        ...trip,
+        selectedGearIds: ['gear-1'],
+        catchDetailsByGearId: { 'gear-1': { statAreaBranch: 'direct' } }
+      },
+      '/statistical-area?gearId=gear-1'
+    ],
+    [
+      'gear without species',
+      {
+        ...trip,
+        selectedGearIds: ['gear-1'],
+        catchDetailsByGearId: {
+          'gear-1': {
+            statAreaBranch: 'direct',
+            selectedStatisticalArea: '30E5'
+          }
+        }
+      },
+      '/species-selection?gearId=gear-1'
+    ],
+    [
+      'complete gear without catch not landed',
+      { ...trip, ...completeGear, catchNotLanded: false },
+      '/catch-not-landed'
+    ],
+    [
+      'a complete record',
+      {
+        ...trip,
+        ...completeGear,
+        catchNotLanded: true,
+        speciesNotLanded: { 'species-1': { weightAboveMinimum: 1 } }
+      },
+      '/check-answers'
+    ]
+  ])(
+    'Should resume %s at the first unsaved page',
+    (_name, journey, expected) => {
+      expect(resumeFrom(journey)).toBe(expected)
+    }
+  )
 })

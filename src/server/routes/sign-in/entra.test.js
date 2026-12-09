@@ -12,7 +12,7 @@ const PASSWORD = 'correct horse battery staple'
 const TENANT_ID = '00000000-0000-4000-8000-0000000000aa'
 const OTHER_TENANT_ID = '00000000-0000-4000-8000-0000000000bb'
 const API_SCOPE = 'api://catch-recording/access_as_user'
-const TOKEN_SCOPE = `openid offline_access ${API_SCOPE}`
+const TOKEN_SCOPE = `openid profile offline_access ${API_SCOPE}`
 const CATCH_RECORDING_URL = 'https://catch-recording.test'
 
 function idToken(claimOverrides = {}) {
@@ -184,6 +184,58 @@ describe('Entra native sign-in', () => {
     ])
     expect((await protectedPage(cookie)).statusCode).toBe(200)
   })
+
+  test.each([
+    [{ name: 'Nidhi Katiyar' }, 'N.Katiyar'],
+    [{ given_name: 'Nidhi', family_name: 'Katiyar' }, 'N.Katiyar'],
+    [
+      { name: 'unknown', given_name: 'Nidhi', family_name: 'Katiyar' },
+      'N.Katiyar'
+    ],
+    [{ name: 'unknown' }, 'Skipper'],
+    [{}, 'Skipper']
+  ])(
+    'Shows the record creator from the ID token profile claims %o',
+    async (claims, expected) => {
+      entra.token.mockImplementation(() =>
+        json(200, {
+          token_type: 'Bearer',
+          id_token: idToken(claims),
+          access_token: 'user-access-token',
+          refresh_token: 'user-refresh-token',
+          expires_in: 3600
+        })
+      )
+      backend.mockImplementation(() =>
+        json(200, {
+          items: [
+            {
+              id: 'record-1',
+              catchRecordReference: 'REF-1',
+              status: 'DRAFT',
+              displayStatus: 'Draft',
+              vessel: { nameSnapshot: 'ACHILLES' },
+              trip: { dateEnded: null }
+            }
+          ],
+          count: 1,
+          limit: 100
+        })
+      )
+      const cookie = cookieFrom(await submitSignIn())
+      const records = await server.inject({
+        method: 'GET',
+        url: '/records',
+        headers: { cookie }
+      })
+
+      expect(
+        load(records.result)('[data-testid="app-records-created-by"]')
+          .text()
+          .trim()
+      ).toBe(expected)
+    }
+  )
 
   test('Sets an HttpOnly, SameSite=Lax session cookie on sign-in', async () => {
     const setCookie = (await submitSignIn()).headers['set-cookie'][0]

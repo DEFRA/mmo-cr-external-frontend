@@ -430,6 +430,44 @@ export function incompleteGearPath(request) {
   return incompleteUnlandedPath(request, state)
 }
 
+// Trip answers are only saved once the whole trip section is complete, so a reopened
+// draft resumes at the first trip page whose answer is missing from the saved record.
+function incompleteTripPath(state) {
+  if (typeof state.tripSameDate !== 'boolean') {
+    return '/trip-date'
+  }
+  if (!state.tripSameDate && !state.departureDate) {
+    return '/trip-departure-date'
+  }
+  if (!state.tripSameDate && !state.returnDate) {
+    return '/trip-return-date'
+  }
+  if (!state.departurePort) {
+    return '/departure-port'
+  }
+  return state.returnPort ? null : '/return-port'
+}
+
+/**
+ * The page a reopened draft should continue from: the first step whose answers are not
+ * yet saved. "No catch not landed" is never saved, so a draft without unlanded species
+ * resumes at that question rather than skipping it.
+ */
+export function resumeDraftPath(request) {
+  const state = getJourneyState(request)
+  const tripPath = incompleteTripPath(state)
+  if (tripPath) {
+    return tripPath
+  }
+  if (!state.selectedGearIds?.length) {
+    return GEAR_SELECTION_PATH
+  }
+  return (
+    incompleteGearPath(request) ||
+    (state.catchNotLanded ? CHECK_ANSWERS_PATH : CATCH_NOT_LANDED_PATH)
+  )
+}
+
 export function catchDetailsForSelectedGears(request, gearIds) {
   const state = getJourneyState(request)
   const details = { ...state.catchDetailsByGearId }

@@ -3,6 +3,7 @@ import { config } from '#/config/config.js'
 import { createServer } from '#/server/server.js'
 import { canonicalCatchRecord } from '#/test-helpers/canonical-catch-record.js'
 import { getJourneyState } from '#/server/common/helpers/journey/navigation.js'
+import { TEST_ACCOUNT } from '#/test-helpers/authentication.js'
 
 describe('API-backed catch record listing', () => {
   let server, original, items, fetchMock
@@ -58,7 +59,18 @@ describe('API-backed catch record listing', () => {
         $('th')
           .map((_i, element) => $(element).text())
           .get()
-      ).toEqual(['Reference', 'Vessel', 'Trip end date', 'Status'])
+      ).toEqual(['Trip end date', 'Vessel', 'Status', 'Created by'])
+      expect($('caption')).toHaveLength(0)
+      const $banner = $('main .govuk-notification-banner')
+      expect(
+        $banner.find('.govuk-notification-banner__title').text().trim()
+      ).toBe('Important')
+      expect($banner.text()).toContain(
+        'The Catch Records service will be available from 1 October 2026.'
+      )
+      expect(
+        $banner.nextAll('h1').closest('.govuk-grid-column-two-thirds')
+      ).toHaveLength(1)
       expect(fetchMock).toHaveBeenCalledWith(
         'https://catch-recording.test/v1/catch-records?limit=100',
         expect.objectContaining({ method: 'GET' })
@@ -67,15 +79,43 @@ describe('API-backed catch record listing', () => {
     }
   )
 
+  test.each([
+    ['John Smith', 'skipper@example.com', 'J.Smith'],
+    ['  Mary Ann   Jones ', 'skipper@example.com', 'M.Jones'],
+    ['Cher', 'skipper@example.com', 'Cher'],
+    [null, 'nidhi.katiyar@example.com', 'N.Katiyar'],
+    [null, 'skipper@example.com', 'Skipper']
+  ])(
+    'Should show the signed-in user named %s with email %s as the record creator %s',
+    async (name, email, expected) => {
+      const original = { ...TEST_ACCOUNT }
+      Object.assign(TEST_ACCOUNT, { name, email })
+      try {
+        const response = await server.inject('/records')
+        const $ = load(response.result)
+        expect(
+          $('tbody [data-testid="app-records-created-by"]').text().trim()
+        ).toBe(expected)
+        expect($('tbody tr td').last().text().trim()).toBe(expected)
+      } finally {
+        Object.assign(TEST_ACCOUNT, original)
+      }
+    }
+  )
+
   test('Should link drafts to their action page even when journey integration is disabled', async () => {
     const response = await server.inject('/records')
     const $ = load(response.result)
-    expect($(`tbody a[href="/draft?recordId=${items[0].id}"]`)).toHaveLength(1)
-    expect($('tbody').text()).toContain(items[0].catchRecordReference)
+    const $link = $(`tbody a[href="/draft?recordId=${items[0].id}"]`)
+    expect($link).toHaveLength(1)
+    expect($link.closest('td').index()).toBe(0)
+    expect($link.find('.govuk-visually-hidden').text()).toContain(
+      items[0].catchRecordReference
+    )
   })
 
   test.each([false, true])(
-    'Should show expanded help and status panels below the records list with empty=%s',
+    'Should show collapsed help and status panels below the records list with empty=%s',
     async (empty) => {
       if (empty) {
         items = []
@@ -90,7 +130,7 @@ describe('API-backed catch record listing', () => {
           .map((_, element) => $(element).find('summary').text().trim())
           .get()
       ).toEqual(['Help with catch recording', 'Catch record statuses'])
-      expect(panels.filter('[open]')).toHaveLength(2)
+      expect(panels.filter('[open]')).toHaveLength(0)
       expect(
         panels.first().closest('.govuk-grid-column-two-thirds')
       ).toHaveLength(1)
@@ -109,10 +149,23 @@ describe('API-backed catch record listing', () => {
       expect(panels.first().find('li')).toHaveLength(3)
       expect(panels.first().text()).toContain('0300 020 3788')
       expect(panels.first().text()).toContain('4c, 7d or 7e')
-      for (const status of ['Unsent:', 'Submitted:', 'Amended:', 'Late:']) {
-        expect(panels.last().text()).toContain(status)
-      }
-      expect(panels.last().find('a').attr('href')).toBe('/')
+      expect(
+        panels
+          .last()
+          .find('[data-testid="app-status-help"]')
+          .map(
+            (_, element) =>
+              $(element)
+                .text()
+                .trim()
+                .split(/\s*\n\s*/)[0]
+          )
+          .get()
+      ).toEqual(['Unsent', 'Received', 'Amended', 'Late', 'Draft'])
+      expect(panels.last().text()).toContain(
+        'This record was not submitted within the timeframe required by your licence condition.'
+      )
+      expect(panels.last().find('a')).toHaveLength(0)
       if (empty) {
         expect($('main').text()).toContain('No catch records found.')
       } else {
@@ -127,17 +180,18 @@ describe('API-backed catch record listing', () => {
     config.set('catchRecording.enabled', true)
     items[0].status = 'SUBMITTED'
     const response = await server.inject('/records')
-    expect(
-      load(response.result)(`a[href="/records/${items[0].id}"]`)
-    ).toHaveLength(2)
+    const $ = load(response.result)
+    const $link = $(`a[href="/records/${items[0].id}"]`)
+    expect($link).toHaveLength(1)
+    expect($link.closest('td').index()).toBe(0)
   })
 
-  test('Should display Draft in a yellow GOV.UK tag', async () => {
+  test('Should display Draft in a grey GOV.UK tag', async () => {
     items[0].displayStatus = 'Draft'
     const response = await server.inject('/records')
-    expect(
-      load(response.result)('tbody .govuk-tag--yellow').text().trim()
-    ).toBe('Draft')
+    expect(load(response.result)('tbody .govuk-tag--grey').text().trim()).toBe(
+      'Draft'
+    )
   })
 
   test('Should show an edited record as Draft even when the backend labels it Amended', async () => {
@@ -146,9 +200,9 @@ describe('API-backed catch record listing', () => {
     items[0].numberOfSubmissions = 2
     const response = await server.inject('/records')
     expect(response.statusCode).toBe(200)
-    expect(
-      load(response.result)('tbody .govuk-tag--yellow').text().trim()
-    ).toBe('Draft')
+    expect(load(response.result)('tbody .govuk-tag--grey').text().trim()).toBe(
+      'Draft'
+    )
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -183,12 +237,12 @@ describe('API-backed catch record listing', () => {
     expect((await server.inject('/records')).statusCode).toBe(503)
   })
 
-  test('Should display Submitted in a light-green GOV.UK tag', async () => {
+  test('Should display Submitted records as Received in a light-green GOV.UK tag', async () => {
     items[0].status = 'SUBMITTED'
     items[0].displayStatus = 'Submitted'
     const response = await server.inject('/records')
     const $ = load(response.result)
-    expect($('tbody .govuk-tag--green').text().trim()).toBe('Submitted')
+    expect($('tbody .govuk-tag--green').text().trim()).toBe('Received')
   })
 
   test.each([
@@ -213,9 +267,9 @@ describe('API-backed catch record listing', () => {
   )
 
   test.each([
-    ['SUBMITTED', 1, 'green', 'Wedi’i gyflwyno'],
+    ['SUBMITTED', 1, 'green', 'Wedi’i dderbyn'],
     ['SUBMITTED', 2, 'blue', 'Wedi’i ddiwygio'],
-    ['DRAFT', 1, 'yellow', 'Drafft']
+    ['DRAFT', 1, 'grey', 'Drafft']
   ])(
     'Should keep the %s tag colour in Welsh',
     async (status, numberOfSubmissions, colour, label) => {

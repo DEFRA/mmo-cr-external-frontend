@@ -13,7 +13,6 @@ import {
 import {
   findGearOptionByLabel,
   getFavouriteGearIds,
-  getFavouriteGearMeasurements,
   getGearCatalogue,
   getGearOptionById,
   getGearItem
@@ -60,6 +59,22 @@ function addGearPath(request, { step } = {}) {
   return accountVesselPath(request, query ? `/add-gear?${query}` : '/add-gear')
 }
 
+// Measurements depend on the vessel's length, as on the trip's gear selection page.
+function vesselGearCatalogue(request) {
+  return getGearCatalogue({
+    vesselLengthMetres:
+      getJourneyState(request).selectedVesselLengthOverallMetres
+  })
+}
+
+// Measurements are only asked when gear is used on a trip, never when it is saved as a
+// favourite, so only a trip can have gear waiting on its measurements.
+function pendingGearOption(request, journeyState, catalogue) {
+  const pendingId =
+    isCatchRecordJourney(request) && pendingGearId(request, journeyState)
+  return pendingId ? getGearOptionById(pendingId, catalogue) : undefined
+}
+
 function existingGearIds(request, journeyState, catalogue) {
   return isCatchRecordJourney(request)
     ? [
@@ -86,8 +101,7 @@ function viewContext(request, catalogue, overrides = {}) {
   const journeyState = getJourneyState(request)
   const tripSelection = isCatchRecordJourney(request)
   const existingIds = existingGearIds(request, journeyState, catalogue)
-  const pendingId = pendingGearId(request, journeyState)
-  const pendingOption = pendingId && getGearOptionById(pendingId, catalogue)
+  const pendingOption = pendingGearOption(request, journeyState, catalogue)
   const title = addGearTitle(tripSelection)
 
   return {
@@ -112,26 +126,18 @@ function viewContext(request, catalogue, overrides = {}) {
 }
 
 // Gear added during a live trip is also saved to the vessel favourites so it
-// appears on the account page and can be removed, matching walkthrough mode.
+// appears on the account page and can be removed. Its trip measurements are not
+// kept with the favourite.
 async function addJourneyGearToFavourites(
   request,
   journeyState,
   catalogue,
-  gearId,
-  measurements
+  gearId
 ) {
   if (getFavouriteGearIds(journeyState, catalogue).includes(gearId)) {
     return
   }
   await addFavouriteGear(request, gearId)
-  if (measurements) {
-    setJourneyState(request, {
-      favouriteGearMeasurements: {
-        ...getFavouriteGearMeasurements(getJourneyState(request)),
-        [gearId]: measurements
-      }
-    })
-  }
 }
 
 function renderSearchError(request, h, catalogue, errorText) {
@@ -178,7 +184,7 @@ export const addGearController = {
     ) {
       setJourneyState(request, { addGearPendingId: null })
     }
-    const catalogue = await getGearCatalogue()
+    const catalogue = await vesselGearCatalogue(request)
     return h.view(addGearViewName, viewContext(request, catalogue))
   }
 }
@@ -218,47 +224,22 @@ async function handlePendingMeasurementSubmission(
     )
   }
 
-  if (isCatchRecordJourney(request)) {
-    await addJourneyGearToFavourites(
-      request,
-      journeyState,
-      catalogue,
-      pendingOption.id,
-      values
-    )
-    setJourneyState(request, {
-      journeyGearIds: [
-        ...new Set([...(journeyState.journeyGearIds || []), pendingOption.id])
-      ],
-      gearMeasurementDetails: {
-        ...journeyState.gearMeasurementDetails,
-        [pendingOption.id]: values
-      },
-      addGearPendingId: null
-    })
-    return h
-      .redirect(resolveNextPath(request, gearSelectionPath))
-      .code(statusCodes.seeOther)
-  }
-
-  const favouriteGearMeasurements = getFavouriteGearMeasurements(journeyState)
-  await addFavouriteGear(request, pendingOption.id)
-  const favouriteGearIds = getFavouriteGearIds(
-    getJourneyState(request),
-    catalogue
+  await addJourneyGearToFavourites(
+    request,
+    journeyState,
+    catalogue,
+    pendingOption.id
   )
-
   setJourneyState(request, {
-    favouriteGearIds: favouriteGearIds.includes(pendingOption.id)
-      ? favouriteGearIds
-      : [...favouriteGearIds, pendingOption.id],
-    favouriteGearMeasurements: {
-      ...favouriteGearMeasurements,
+    journeyGearIds: [
+      ...new Set([...(journeyState.journeyGearIds || []), pendingOption.id])
+    ],
+    gearMeasurementDetails: {
+      ...journeyState.gearMeasurementDetails,
       [pendingOption.id]: values
     },
     addGearPendingId: null
   })
-
   return h
     .redirect(resolveNextPath(request, gearSelectionPath))
     .code(statusCodes.seeOther)
@@ -298,7 +279,7 @@ async function handleGearSearchSubmission(request, h, journeyState, catalogue) {
   }
 
   await getGearItem(matchedOption.id)
-  if (matchedOption.measurements?.length) {
+  if (isCatchRecordJourney(request) && matchedOption.measurements?.length) {
     setJourneyState(request, {
       addGearPendingId: matchedOption.id,
       addGearPendingContext: pendingContext(request)
@@ -348,7 +329,7 @@ export const addGearSubmitController = {
       }).unknown(true),
       async failAction(request, h) {
         await loadFavouriteGears(request)
-        const catalogue = await getGearCatalogue()
+        const catalogue = await vesselGearCatalogue(request)
         return renderSearchError(
           request,
           h,
@@ -361,9 +342,8 @@ export const addGearSubmitController = {
   async handler(request, h) {
     await loadFavouriteGears(request)
     const journeyState = getJourneyState(request)
-    const catalogue = await getGearCatalogue()
-    const pendingId = pendingGearId(request, journeyState)
-    const pendingOption = pendingId && getGearOptionById(pendingId, catalogue)
+    const catalogue = await vesselGearCatalogue(request)
+    const pendingOption = pendingGearOption(request, journeyState, catalogue)
 
     if (pendingOption) {
       const allowedFields = new Set(
