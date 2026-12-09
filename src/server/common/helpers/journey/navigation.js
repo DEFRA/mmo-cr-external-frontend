@@ -4,6 +4,11 @@ import { config } from '#/config/config.js'
 // Journey state helpers backed by the @hapi/yar session cache (no persistence beyond the session).
 const JOURNEY_SESSION_KEY = 'journey'
 const MAX_VESSEL_ID_LENGTH = 200
+const TRIP_DATE_PATH = '/trip-date'
+const TRIP_DEPARTURE_DATE_PATH = '/trip-departure-date'
+const TRIP_RETURN_DATE_PATH = '/trip-return-date'
+const DEPARTURE_PORT_PATH = '/departure-port'
+const RETURN_PORT_PATH = '/return-port'
 const GEAR_SELECTION_PATH = '/gear-selection'
 const STATISTICAL_AREA_PATH = '/statistical-area'
 const STATISTICAL_AREA_OTHER_PATH = '/statistical-area-other'
@@ -28,11 +33,11 @@ const SAFE_RETURN_PATHS = [
   '/records',
   '/draft',
   '/select-vessel',
-  '/trip-date',
-  '/trip-departure-date',
-  '/trip-return-date',
-  '/departure-port',
-  '/return-port',
+  TRIP_DATE_PATH,
+  TRIP_DEPARTURE_DATE_PATH,
+  TRIP_RETURN_DATE_PATH,
+  DEPARTURE_PORT_PATH,
+  RETURN_PORT_PATH,
   '/add-port',
   '/confirm-same-port',
   GEAR_SELECTION_PATH,
@@ -181,8 +186,8 @@ export function accountVesselPath(request, path) {
 
 export function backForDeparturePort(request) {
   return getJourneyState(request).tripSameDate === false
-    ? '/trip-return-date'
-    : '/trip-date'
+    ? TRIP_RETURN_DATE_PATH
+    : TRIP_DATE_PATH
 }
 
 export function backForSpeciesSelection(request) {
@@ -434,18 +439,18 @@ export function incompleteGearPath(request) {
 // draft resumes at the first trip page whose answer is missing from the saved record.
 function incompleteTripPath(state) {
   if (typeof state.tripSameDate !== 'boolean') {
-    return '/trip-date'
+    return TRIP_DATE_PATH
   }
   if (!state.tripSameDate && !state.departureDate) {
-    return '/trip-departure-date'
+    return TRIP_DEPARTURE_DATE_PATH
   }
   if (!state.tripSameDate && !state.returnDate) {
-    return '/trip-return-date'
+    return TRIP_RETURN_DATE_PATH
   }
   if (!state.departurePort) {
-    return '/departure-port'
+    return DEPARTURE_PORT_PATH
   }
-  return state.returnPort ? null : '/return-port'
+  return state.returnPort ? null : RETURN_PORT_PATH
 }
 
 /**
