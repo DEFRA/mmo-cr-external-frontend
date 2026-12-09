@@ -1,6 +1,8 @@
 // Status display mapping only (label + govukTag colour) — routing lives in journey/records.js.
 import { t } from '#/server/common/helpers/i18n/translator.js'
 
+const GREY_TAG_CLASSES = 'govuk-tag--grey'
+
 const STATUS_KEYS = {
   submitted: 'records.status.submitted',
   amended: 'records.status.amended',
@@ -32,7 +34,7 @@ const STATUS_DISPLAY = {
   },
   draft: {
     text: () => t(STATUS_KEYS.draft),
-    tagClasses: 'govuk-tag--yellow'
+    tagClasses: GREY_TAG_CLASSES
   },
   unsent: {
     text: () => t(STATUS_KEYS.unsent),
@@ -44,13 +46,13 @@ const STATUS_DISPLAY = {
   },
   complete: {
     text: () => t(STATUS_KEYS.complete),
-    tagClasses: 'govuk-tag--grey'
+    tagClasses: GREY_TAG_CLASSES
   }
 }
 
 const UNKNOWN_STATUS_DISPLAY = {
   text: () => t(STATUS_KEYS.unknown),
-  tagClasses: 'govuk-tag--grey'
+  tagClasses: GREY_TAG_CLASSES
 }
 
 /**

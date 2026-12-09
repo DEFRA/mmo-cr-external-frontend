@@ -16,9 +16,14 @@
     padding-bottom: govuk-spacing(9) * 2 + govuk-spacing(7);
   }
 
-  .govuk-heading-m {
-    @include govuk-responsive-margin(6, 'top');
-    @include govuk-responsive-margin(4, 'bottom');
+  // Section headings, colours and gaps from the Figma design (privacy notice page).
+  .govuk-heading-l {
+    @include govuk-responsive-margin(8, 'top');
+  }
+
+  .govuk-link:link,
+  .govuk-link:visited {
+    color: #1d70b8;
   }
 
   .govuk-body,

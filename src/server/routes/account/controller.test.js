@@ -180,7 +180,12 @@ describe('#accountController', () => {
     expect($('a[href="/change-vessel-owner"]').text().trim()).toContain(
       'Change'
     )
-    expect($('a[href="/change-address"]').text().trim()).toContain('Change')
+    expect($('a[href="/change-address"]')).toHaveLength(0)
+    const addressRow = $('.govuk-summary-list__row').filter(
+      (_i, el) =>
+        $(el).find('.govuk-summary-list__key').text().trim() === 'Address'
+    )
+    expect(addressRow.find('.govuk-summary-list__actions')).toHaveLength(0)
     expect($('a[href="/change-contact-number"]').text().trim()).toContain(
       'Change'
     )
@@ -313,7 +318,7 @@ describe('#accountController', () => {
     expect($('a[href="/remove-species?return=/account"]')).toHaveLength(1)
   })
 
-  test('Should show saved measurements under the favourite gear they belong to', async () => {
+  test('Should add favourite gear to the account without measurements', async () => {
     const signInCookie = await seedFavouriteGears(
       server,
       undefined,
@@ -333,16 +338,8 @@ describe('#accountController', () => {
       headers: { cookie },
       payload: { gear: 'Dredge' }
     })
+    expect(addResponse.headers.location).toBe('/account')
     cookie = addResponse.headers['set-cookie']?.[0].split(';')[0] || cookie
-
-    const confirmResponse = await server.inject({
-      method: 'POST',
-      url: '/add-gear?return=/account',
-      headers: { cookie },
-      payload: { numberOfDredges: '2', numberOfTimesShot: '3' }
-    })
-    expect(confirmResponse.headers.location).toBe('/account')
-    cookie = confirmResponse.headers['set-cookie']?.[0].split(';')[0] || cookie
 
     const { result } = await server.inject({
       method: 'GET',
@@ -355,9 +352,8 @@ describe('#accountController', () => {
       .find('.govuk-summary-list__value')
       .html()
 
-    expect(gearValue).toMatch(
-      /Dredge<br><span class="govuk-hint[^"]*">Number of dredges: 2<\/span><br><span class="govuk-hint[^"]*">Number of times shot: 3<\/span>/
-    )
+    expect(gearValue).toContain('Dredge')
+    expect(gearValue).not.toContain('Number of dredges')
   })
 
   test('Should reflect a gear removal on the account page', async () => {

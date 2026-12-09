@@ -18,11 +18,25 @@ const client = createGearsReferenceDataClient({
 const legacyGearCatalogue = getData('gearCatalogue')
 const legacyPotsOption = legacyGearCatalogue.find((gear) => gear.id === 'pots')
 
+// Matched by Reference Data code or, for the legacy walkthrough catalogue, by measurement id.
+const MESH_SIZE_MEASUREMENTS = new Set(['ME', 'meshSize'])
+const isMeshSize = (measurement) =>
+  MESH_SIZE_MEASUREMENTS.has(measurement.code) ||
+  MESH_SIZE_MEASUREMENTS.has(measurement.id)
+
+// Mesh size is always the first measurement question.
+function meshSizeFirst(measurements) {
+  return [
+    ...measurements.filter(isMeshSize),
+    ...measurements.filter((item) => !isMeshSize(item))
+  ]
+}
+
 function withMeasurementMessages(gear) {
   const legacy = legacyGearCatalogue.find((option) => option.id === gear.id)
   return {
     ...gear,
-    measurements: gear.measurements.map((measurement) => {
+    measurements: meshSizeFirst(gear.measurements).map((measurement) => {
       const legacyMeasurement = legacy?.measurements?.find(
         (option) => option.id === measurement.id
       )

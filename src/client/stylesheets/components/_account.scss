@@ -1,17 +1,77 @@
-// Keep each row's "Add"/"Remove" actions on a single line instead of
-// wrapping onto separate rows when the value column has multi-line content.
+@use 'govuk-frontend' as *;
+
+// Account page colours, columns and spacing from the Figma design (Catch App, final version, account page).
+$app-account-link-colour: #1d70b8;
+$app-account-border-colour: #b1b4b6;
+$app-account-hint-colour: #727272;
+
 .app-account-summary-list {
-  @media (min-width: 40.0625em) {
-    .govuk-summary-list__value {
-      width: 45%;
+  .govuk-summary-list__row {
+    border-bottom-color: $app-account-border-colour;
+  }
+
+  .govuk-link:link,
+  .govuk-link:visited {
+    color: $app-account-link-colour;
+  }
+
+  .govuk-hint {
+    color: $app-account-hint-colour;
+  }
+
+  @include govuk-media-query($from: tablet) {
+    // Three equal columns: key, value, then left-aligned actions stacked one per line.
+    .govuk-summary-list__key,
+    .govuk-summary-list__value,
+    .govuk-summary-list__actions {
+      width: 33.33%;
     }
 
     .govuk-summary-list__actions {
-      width: 25%;
+      text-align: left;
+    }
+
+    // The email stays on one line; auto layout widens the value column to fit it.
+    &.app-account-summary-list--personal {
+      table-layout: auto;
+    }
+
+    .app-account__email {
+      white-space: nowrap;
+    }
+
+    .govuk-summary-list__actions-list {
+      width: auto;
     }
 
     .govuk-summary-list__actions-list-item {
+      display: block;
+      margin: 0;
+      padding: 0;
+      border: 0;
       white-space: nowrap;
+    }
+  }
+}
+
+.app-account {
+  @include govuk-media-query($from: tablet) {
+    .app-account__section-heading {
+      margin-bottom: govuk-spacing(3);
+    }
+
+    // Vertical margins collapse, so these are the full gaps from the design.
+    .app-account-summary-list + .app-account__section-heading {
+      margin-top: govuk-spacing(9) + govuk-spacing(3);
+    }
+
+    .app-account__section-heading + .app-account__vessel-heading {
+      margin-top: govuk-spacing(6) + govuk-spacing(1);
+    }
+
+    // Buttons are inline-block, so this adds to the list's 30px bottom margin (75px total).
+    .app-account__records-button {
+      margin-top: govuk-spacing(6) + govuk-spacing(3);
     }
   }
 }

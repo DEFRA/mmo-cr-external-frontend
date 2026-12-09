@@ -123,7 +123,7 @@ describe('Entra browser fallback', () => {
       response_type: 'code',
       redirect_uri: REDIRECT_URI,
       response_mode: 'query',
-      scope: `openid offline_access ${API_SCOPE}`,
+      scope: `openid profile offline_access ${API_SCOPE}`,
       code_challenge_method: 'S256',
       login_hint: EMAIL
     })

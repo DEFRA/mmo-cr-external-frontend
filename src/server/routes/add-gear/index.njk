@@ -10,21 +10,17 @@
       {% if pendingOption %}
         <form method="post" novalidate>
           <h1 class="govuk-heading-xl">{{ heading }}</h1>
-          {% if pendingOption.measurements.length %}
-            <p class="govuk-body">{{ t('web.add-gear.index.copy.14.1') }}</p>
-            {% for measurement in pendingOption.measurements %}
-              {{ govukInput({
-                id: measurement.id,
-                name: measurement.id,
-                label: { text: measurement.label },
-                classes: "govuk-input--width-5",
-                inputmode: "numeric",
-                errorMessage: { text: fieldErrors[measurement.id] } if fieldErrors[measurement.id] else false
-              }) }}
-            {% endfor %}
-          {% else %}
-            <p class="govuk-body" data-testid="app-no-measurements-needed">{{ t('web.add-gear.index.copy.26.1') }}</p>
-          {% endif %}
+          <p class="govuk-body">{{ t('web.add-gear.index.copy.14.1') }}</p>
+          {% for measurement in pendingOption.measurements %}
+            {{ govukInput({
+              id: measurement.id,
+              name: measurement.id,
+              label: { text: measurement.label },
+              classes: "govuk-input--width-5",
+              inputmode: "numeric",
+              errorMessage: { text: fieldErrors[measurement.id] } if fieldErrors[measurement.id] else false
+            }) }}
+          {% endfor %}
 
           {{ govukButton({ text: t('common.button.saveAndContinue') }) }}
         </form>

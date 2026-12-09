@@ -1,6 +1,19 @@
 @use 'govuk-frontend' as *;
 
+// Guidance page colours, sizes and spacing from the Figma design (Catch App, final version, guidance page).
+$app-guidance-link-colour: #1d70b8;
+$app-guidance-secondary-text-colour: #505a5f;
+$app-guidance-border-colour: #b1b4b6;
+$app-guidance-panel-colour: #f3f2f1;
+$app-guidance-start-colour: #00703c;
+$app-guidance-start-shadow-colour: #002d18;
+
 .app-guidance {
+  .govuk-link:link,
+  .govuk-link:visited {
+    color: $app-guidance-link-colour;
+  }
+
   .govuk-heading-m {
     margin-top: govuk-spacing(9);
     margin-bottom: govuk-spacing(6);
@@ -10,12 +23,51 @@
     margin-top: govuk-spacing(9);
     margin-bottom: govuk-spacing(9);
   }
+
+  .app-guidance__caption {
+    color: $app-guidance-secondary-text-colour;
+  }
+
+  .app-guidance__start {
+    background-color: $app-guidance-start-colour;
+    box-shadow: 0 2px 0 $app-guidance-start-shadow-colour;
+  }
+
+  @include govuk-media-query($from: tablet) {
+    padding-bottom: govuk-spacing(9) * 2 + govuk-spacing(5);
+
+    .app-guidance__caption {
+      margin-bottom: govuk-spacing(6) + govuk-spacing(1);
+    }
+
+    // The heading row adds a 20px bottom margin, giving 35px above the lead paragraph.
+    .app-guidance__title {
+      margin-bottom: govuk-spacing(3);
+    }
+
+    .app-guidance-applies-to + .govuk-body-s {
+      margin-bottom: govuk-spacing(2);
+    }
+
+    .app-guidance__lead {
+      margin-bottom: govuk-spacing(2);
+    }
+
+    .govuk-heading-m {
+      margin-top: govuk-spacing(8) + govuk-spacing(1);
+      margin-bottom: govuk-spacing(5);
+    }
+
+    .app-guidance__start {
+      margin-top: govuk-spacing(6) + govuk-spacing(1);
+    }
+  }
 }
 
 .app-guidance-departments {
-  margin-bottom: govuk-spacing(8);
+  margin-bottom: govuk-spacing(7) + govuk-spacing(1);
   padding-top: govuk-spacing(4);
-  border-top: 1px solid govuk-colour('black', $variant: 'tint-80');
+  border-top: 1px solid $app-guidance-border-colour;
 
   a {
     font-weight: bold;
@@ -27,9 +79,9 @@
 
   box-sizing: border-box;
   width: 100%;
-  margin-bottom: govuk-spacing(4);
-  padding: govuk-spacing(4) govuk-spacing(3);
-  background-color: govuk-colour('black', $variant: 'tint-95');
+  margin-bottom: govuk-spacing(3);
+  padding: govuk-spacing(3);
+  background-color: $app-guidance-panel-colour;
 }
 
 .app-guidance-contents {
@@ -38,7 +90,7 @@
   margin-bottom: govuk-spacing(4);
 
   li {
-    margin-bottom: govuk-spacing(1);
+    margin-bottom: govuk-spacing(2) - 2px;
   }
 
   a:not(:hover):not(:focus) {
@@ -48,6 +100,7 @@
   li::before {
     content: '—';
     display: inline-block;
+    width: 28px;
     margin-right: govuk-spacing(1);
   }
 }
@@ -56,18 +109,20 @@
   @include govuk-font(16);
 
   display: inline-flex;
+  box-sizing: border-box;
   align-items: center;
   gap: govuk-spacing(1);
-  margin-bottom: govuk-spacing(6);
-  padding: govuk-spacing(1) govuk-spacing(2);
-  border: 1px solid govuk-colour('black', $variant: 'tint-80');
+  height: 42px;
+  margin-bottom: govuk-spacing(3);
+  padding: govuk-spacing(2) - 2px;
+  border: 1px solid $app-guidance-border-colour;
   background-color: govuk-colour('white');
-  color: $govuk-link-colour;
+  color: $app-guidance-link-colour;
   text-decoration: underline;
   cursor: pointer;
 
   &:hover {
-    background-color: govuk-colour('black', $variant: 'tint-95');
+    background-color: $app-guidance-panel-colour;
   }
 
   &:focus {
@@ -76,8 +131,8 @@
 }
 
 .app-guidance-print-button__icon {
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   color: $govuk-text-colour;
 }
 

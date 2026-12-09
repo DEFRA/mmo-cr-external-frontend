@@ -224,7 +224,7 @@ describe('#addGearSubmitController', () => {
     expect(headers.location).toBe('/check-answers')
   })
 
-  test('Should show the measurement page for gear that requires measurements', async () => {
+  test('Should add gear to favourites without asking its measurements', async () => {
     const addResponse = await server.inject({
       method: 'POST',
       url: '/add-gear',
@@ -233,137 +233,37 @@ describe('#addGearSubmitController', () => {
     })
 
     expect(addResponse.statusCode).toBe(303)
-    expect(addResponse.headers.location).toBe('/add-gear?step=measurements')
+    expect(addResponse.headers.location).toBe('/gear-selection')
 
-    const cookie = nextCookie(addResponse)
+    // Measurements are asked when the gear is used on a trip.
     const { result } = await server.inject({
       method: 'GET',
-      url: '/add-gear?step=measurements',
-      headers: { cookie }
+      url: '/gear-selection',
+      headers: { cookie: nextCookie(addResponse) }
     })
     const $ = load(result)
-
-    expect($('h1').text().trim()).toBe('Enter the measurements for dredge')
-    expect($('#numberOfDredges')).toHaveLength(1)
-    expect($('#numberOfTimesShot')).toHaveLength(1)
+    expect($('input[value="dredge"]')).toHaveLength(1)
+    expect($('#dredge-numberOfDredges').val()).toBeUndefined()
   })
 
-  test('Should discard an abandoned measurement step and show measurements for a newly selected gear', async () => {
-    const firstAdd = await server.inject({
-      method: 'POST',
-      url: '/add-gear',
-      payload: { gear: 'Dredge' },
-      headers: {
-        cookie: await cookieWithoutFavourite(server, [
-          'dredge',
-          'bottom-otter-trawl'
-        ])
-      }
-    })
-    let cookie = nextCookie(firstAdd)
-
-    const freshVisit = await server.inject({
-      method: 'GET',
-      url: '/add-gear',
-      headers: { cookie }
-    })
-    cookie = nextCookie(freshVisit, cookie)
-    const $fresh = load(freshVisit.result)
-
-    expect($fresh('#gear')).toHaveLength(1)
-    expect($fresh('h1').text()).toContain('What gear did you use?')
-    expect($fresh('#numberOfDredges')).toHaveLength(0)
-
-    const secondAdd = await server.inject({
-      method: 'POST',
-      url: '/add-gear',
-      payload: { gear: 'Bottom otter trawl' },
-      headers: { cookie }
-    })
-    cookie = nextCookie(secondAdd, cookie)
-
-    const { result } = await server.inject({
-      method: 'GET',
-      url: secondAdd.headers.location,
-      headers: { cookie }
-    })
-    const $ = load(result)
-
-    expect($('h1').text().trim()).toBe(
-      'Enter the measurements for bottom otter trawl'
-    )
-    expect($('#numberOfTrawlNets')).toHaveLength(1)
-    expect($('#numberOfDredges')).toHaveLength(0)
-  })
-
-  test('Should require the reference net measurements before adding it to favourites', async () => {
+  test('Should add favourite gear whose measurements are all per-trip without a measurement page', async () => {
     const addResponse = await server.inject({
       method: 'POST',
       url: '/add-gear',
-      payload: { gear: 'Nets (Gillnets and Trammels)' }
+      payload: { gear: 'Handlines and pole lines (hand operated)' },
+      headers: {
+        cookie: await cookieWithoutFavourite(server, 'handlines-pole-lines')
+      }
     })
-    let cookie = nextCookie(addResponse)
 
-    expect(addResponse.headers.location).toBe('/add-gear?step=measurements')
-
-    const measurementPage = await server.inject({
-      method: 'GET',
-      url: '/add-gear?step=measurements',
-      headers: { cookie }
-    })
-    const $ = load(measurementPage.result)
-    expect($('#meshSize')).toHaveLength(1)
-    expect($('#netLengthHauled')).toHaveLength(1)
-    expect($('#netLengthLeft')).toHaveLength(1)
-
-    const invalidResponse = await server.inject({
-      method: 'POST',
-      url: '/add-gear',
-      payload: { meshSize: '100', netLengthHauled: '300' },
-      headers: { cookie }
-    })
-    cookie = nextCookie(invalidResponse, cookie)
-    const $invalid = load(invalidResponse.result)
-
-    expect(invalidResponse.statusCode).toBe(statusCodes.badRequest)
-    expect($invalid('.govuk-error-summary').text()).toContain(
-      'Enter the total length of nets left in the water at the end of the trip, in metres'
-    )
-
-    const beforeSave = await server.inject({
+    expect(addResponse.statusCode).toBe(303)
+    expect(addResponse.headers.location).toBe('/gear-selection')
+    const { result } = await server.inject({
       method: 'GET',
       url: '/gear-selection',
-      headers: { cookie }
+      headers: { cookie: nextCookie(addResponse) }
     })
-    expect(
-      load(beforeSave.result)('input[value="gillnets-trammel-nets"]')
-    ).toHaveLength(0)
-
-    const saveResponse = await server.inject({
-      method: 'POST',
-      url: '/add-gear',
-      payload: {
-        meshSize: '100',
-        netLengthHauled: '300',
-        netLengthLeft: '50'
-      },
-      headers: { cookie }
-    })
-    cookie = nextCookie(saveResponse, cookie)
-
-    expect(saveResponse.statusCode).toBe(303)
-    expect(saveResponse.headers.location).toBe('/gear-selection')
-
-    const afterSave = await server.inject({
-      method: 'GET',
-      url: '/gear-selection',
-      headers: { cookie }
-    })
-    const $afterSave = load(afterSave.result)
-    expect($afterSave('input[value="gillnets-trammel-nets"]')).toHaveLength(1)
-    expect(
-      $afterSave('#gillnets-trammel-nets-netLengthHauled').attr('value')
-    ).toBe('300')
+    expect(load(result)('input[value="handlines-pole-lines"]')).toHaveLength(1)
   })
 
   test('Should show "no details required" for gear with no measurements and save it on confirm', async () => {
@@ -394,116 +294,7 @@ describe('#addGearSubmitController', () => {
     ).toHaveLength(1)
   })
 
-  test('Should re-render with an error and not save when a required measurement is missing or invalid', async () => {
-    const addResponse = await server.inject({
-      method: 'POST',
-      url: '/add-gear',
-      payload: { gear: 'Handlines and pole lines (hand operated)' },
-      headers: {
-        cookie: await cookieWithoutFavourite(server, 'handlines-pole-lines')
-      }
-    })
-    const cookie = nextCookie(addResponse)
-
-    const { statusCode, result } = await server.inject({
-      method: 'POST',
-      url: '/add-gear',
-      payload: { rodsAndLines: '-2' },
-      headers: { cookie }
-    })
-    const $ = load(result)
-
-    expect(statusCode).toBe(statusCodes.badRequest)
-    expect($('.govuk-error-summary').text()).toContain(
-      'Number of rods and lines must be a whole number greater than 0'
-    )
-  })
-
-  test('Should reject fields that do not belong to the pending gear measurements', async () => {
-    const addResponse = await server.inject({
-      method: 'POST',
-      url: '/add-gear',
-      payload: { gear: 'Dredge' },
-      headers: { cookie: await cookieWithoutFavourite(server, 'dredge') }
-    })
-    const cookie = nextCookie(addResponse)
-
-    const response = await server.inject({
-      method: 'POST',
-      url: '/add-gear',
-      payload: { numberOfDredges: '2', unexpectedField: 'value' },
-      headers: { cookie }
-    })
-
-    expect(response.statusCode).toBe(statusCodes.badRequest)
-    expect(load(response.result)('.govuk-error-summary')).toHaveLength(1)
-  })
-
-  test.each([
-    ['0', 'Number of rods and lines must be a whole number greater than 0'],
-    ['', 'Enter the number of rods and lines']
-  ])(
-    'Should reject rods and lines value "%s" and not add the gear to favourites',
-    async (rodsAndLines, expectedError) => {
-      const addResponse = await server.inject({
-        method: 'POST',
-        url: '/add-gear',
-        payload: { gear: 'Handlines and pole lines (hand operated)' },
-        headers: {
-          cookie: await cookieWithoutFavourite(server, 'handlines-pole-lines')
-        }
-      })
-      const cookie = nextCookie(addResponse)
-
-      const { statusCode, result } = await server.inject({
-        method: 'POST',
-        url: '/add-gear',
-        payload: { rodsAndLines },
-        headers: { cookie }
-      })
-      const $ = load(result)
-
-      expect(statusCode).toBe(statusCodes.badRequest)
-      expect($('.govuk-error-summary').text()).toContain(expectedError)
-      expect($('#rodsAndLines')).toHaveLength(1)
-    }
-  )
-
-  test.each([
-    ['0', 'Enter a number greater than 0'],
-    ['1.5', 'Enter a whole number'],
-    ['-1.5', 'Enter a whole number greater than 0'],
-    ['abc', 'Enter a whole number greater than 0']
-  ])(
-    'Should show a generic error for number of trawl nets value "%s"',
-    async (numberOfTrawlNets, expectedError) => {
-      const addResponse = await server.inject({
-        method: 'POST',
-        url: '/add-gear',
-        payload: { gear: 'Bottom otter trawl' },
-        headers: {
-          cookie: await cookieWithoutFavourite(server, 'bottom-otter-trawl')
-        }
-      })
-      const cookie = nextCookie(addResponse)
-
-      const { statusCode, result } = await server.inject({
-        method: 'POST',
-        url: '/add-gear',
-        payload: { numberOfTrawlNets, meshSize: '0' },
-        headers: { cookie }
-      })
-      const $ = load(result)
-
-      expect(statusCode).toBe(statusCodes.badRequest)
-      expect($('.govuk-error-summary').text()).toContain(expectedError)
-      expect($('.govuk-error-summary').text()).toContain(
-        'Mesh size must be a whole number greater than 0'
-      )
-    }
-  )
-
-  test('Should save all measurements and redirect to gear selection once confirmed', async () => {
+  test('Should ask the trip measurements for new favourite gear with mesh size first', async () => {
     const addResponse = await server.inject({
       method: 'POST',
       url: '/add-gear',
@@ -512,58 +303,35 @@ describe('#addGearSubmitController', () => {
         cookie: await cookieWithoutFavourite(server, 'bottom-otter-trawl')
       }
     })
-    let cookie = nextCookie(addResponse)
-
-    const confirmResponse = await server.inject({
-      method: 'POST',
-      url: '/add-gear',
-      payload: { numberOfTrawlNets: '2', meshSize: '80' },
-      headers: { cookie }
-    })
-    cookie = nextCookie(confirmResponse, cookie)
-
-    expect(confirmResponse.statusCode).toBe(303)
-    expect(confirmResponse.headers.location).toBe('/gear-selection')
+    expect(addResponse.headers.location).toBe('/gear-selection')
 
     const { result } = await server.inject({
       method: 'GET',
       url: '/gear-selection',
-      headers: { cookie }
+      headers: { cookie: nextCookie(addResponse) }
     })
     const $ = load(result)
 
-    expect($('input[value="bottom-otter-trawl"]')).toHaveLength(1)
     expect(
-      $('input[value="bottom-otter-trawl"]')
-        .closest('.govuk-checkboxes__item')
-        .find('.govuk-checkboxes__hint')
-        .text()
-        .trim()
-    ).toBe('Number of trawl nets: 2, Mesh size (mm): 80')
+      $('input[id^="bottom-otter-trawl-"]')
+        .map((_i, el) => $(el).attr('id'))
+        .get()
+    ).toEqual([
+      'bottom-otter-trawl-meshSize',
+      'bottom-otter-trawl-numberOfTrawlNets'
+    ])
   })
 
-  test('Should preserve a return query across the measurement step', async () => {
+  test('Should honour a return query when adding gear to favourites', async () => {
     const addResponse = await server.inject({
       method: 'POST',
       url: '/add-gear?return=/check-answers',
       payload: { gear: 'Dredge' },
       headers: { cookie: await cookieWithoutFavourite(server, 'dredge') }
     })
-    const cookie = nextCookie(addResponse)
 
-    expect(addResponse.headers.location).toBe(
-      '/add-gear?return=%2Fcheck-answers&step=measurements'
-    )
-
-    const confirmResponse = await server.inject({
-      method: 'POST',
-      url: '/add-gear?return=/check-answers',
-      payload: { numberOfDredges: '2', numberOfTimesShot: '3' },
-      headers: { cookie }
-    })
-
-    expect(confirmResponse.statusCode).toBe(303)
-    expect(confirmResponse.headers.location).toBe('/check-answers')
+    expect(addResponse.statusCode).toBe(303)
+    expect(addResponse.headers.location).toBe('/check-answers')
   })
 
   test('Should reject a gear that is already a favourite without creating a duplicate', async () => {
@@ -574,13 +342,6 @@ describe('#addGearSubmitController', () => {
       headers: { cookie: await cookieWithoutFavourite(server, 'dredge') }
     })
     let cookie = nextCookie(addResponse)
-    const confirmResponse = await server.inject({
-      method: 'POST',
-      url: '/add-gear?return=/account',
-      payload: { numberOfDredges: '2', numberOfTimesShot: '3' },
-      headers: { cookie }
-    })
-    cookie = nextCookie(confirmResponse, cookie)
 
     const repeatResponse = await server.inject({
       method: 'POST',
@@ -607,33 +368,15 @@ describe('#addGearSubmitController', () => {
     expect($('#numberOfDredges')).toHaveLength(0)
   })
 
-  test('Should return to the account after adding measured gear from the account', async () => {
+  test('Should return to the account after adding gear from the account', async () => {
     const addResponse = await server.inject({
       method: 'POST',
       url: '/add-gear?return=/account',
       payload: { gear: 'Dredge' },
       headers: { cookie: await cookieWithoutFavourite(server, 'dredge') }
     })
-    const cookie = nextCookie(addResponse)
-    const { result: measurementPage } = await server.inject({
-      method: 'GET',
-      url: addResponse.headers.location,
-      headers: { cookie }
-    })
-    const $ = load(measurementPage)
 
-    expect(
-      $('[data-testid="app-page-navigation-back-link"]').attr('href')
-    ).toBe('/account')
-
-    const confirmResponse = await server.inject({
-      method: 'POST',
-      url: '/add-gear?return=/account',
-      payload: { numberOfDredges: '2', numberOfTimesShot: '3' },
-      headers: { cookie }
-    })
-
-    expect(confirmResponse.statusCode).toBe(303)
-    expect(confirmResponse.headers.location).toBe('/account')
+    expect(addResponse.statusCode).toBe(303)
+    expect(addResponse.headers.location).toBe('/account')
   })
 })

@@ -106,10 +106,10 @@ describe('#signInController', () => {
       ).toHaveLength(1)
     })
 
-    test('Should show the account registration guidance expanded', () => {
+    test('Should show the account registration guidance collapsed', () => {
       const $details = $('details.govuk-details')
 
-      expect($details.attr('open')).toBeDefined()
+      expect($details.attr('open')).toBeUndefined()
       expect($details.find('summary').text().trim()).toBe('Create an account')
       expect($details.text()).toContain(
         'You will receive an email invitation to register when your vessel is added to the system.'

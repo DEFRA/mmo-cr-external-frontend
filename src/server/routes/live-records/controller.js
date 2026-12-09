@@ -11,6 +11,7 @@ import {
 } from '#/server/common/helpers/journey/catch-record-service.js'
 import {
   getJourneyState,
+  resumeDraftPath,
   setJourneyState
 } from '#/server/common/helpers/journey/navigation.js'
 import { recordJourney } from '#/server/common/helpers/journey/catch-record-mapping.js'
@@ -22,11 +23,40 @@ import {
 } from '#/server/common/helpers/records/status-display.js'
 import { submittedSummary } from './submitted-summary.js'
 import { localizeSummarySections } from '#/server/common/helpers/records/localize-summary.js'
+import { getSignedInAccount } from '#/server/common/helpers/auth/session.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { isPositiveInteger } from '#/server/common/clients/catch-recording-validation.js'
 
 const RECORD_LIST_LIMIT = 100
 const BACK_LINK_TEXT_KEY = 'header.back'
+
+// The listing is owner-scoped and the backend records the owner as createdBy, so every
+// listed record was created by the signed-in user. Names are shown as initial and surname;
+// without a profile name, one is derived from the email address (e.g. jo.bloggs@… → J.Bloggs).
+function createdByLabel(account) {
+  const parts = nameParts(account?.name) ?? nameParts(emailName(account?.email))
+  if (!parts) {
+    return ''
+  }
+  if (parts.length > 1) {
+    return `${parts[0][0]}.${parts.at(-1)}`
+  }
+  return parts[0]
+}
+
+function nameParts(name) {
+  const parts = name?.trim().split(/\s+/).filter(Boolean) ?? []
+  return parts.length ? parts : null
+}
+
+function emailName(email) {
+  return email
+    ?.split('@')[0]
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(' ')
+}
 
 export async function listLiveRecords(request, h) {
   const { client, correlationId } = catchRecordService(request)
@@ -59,6 +89,7 @@ export async function listLiveRecords(request, h) {
     bodyClasses: 'app-records-page',
     backLink: { href: '/', text: t(BACK_LINK_TEXT_KEY) },
     recordDetailsEnabled: liveCatchRecords(),
+    createdBy: createdByLabel(getSignedInAccount(request)),
     records,
     pagination,
     paginationItems: Array.from(
@@ -168,7 +199,9 @@ async function openRecordJourney(request, h, client, input, record) {
   }
   request.yar.set('journey', journey)
   request.yar.clear('recordAction')
-  return h.redirect('/trip-date').code(statusCodes.seeOther)
+  return h
+    .redirect(editing ? '/trip-date' : resumeDraftPath(request))
+    .code(statusCodes.seeOther)
 }
 
 export async function recordAction(request, h) {
