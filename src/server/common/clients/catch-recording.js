@@ -314,8 +314,13 @@ function recordMutationMethods(request) {
     completeRecord({ catchRecordId, ...options }) {
       return recordAction(catchRecordId, '/completion', options, 'POST')
     },
-    startEdit({ catchRecordId, ...options }) {
-      return recordAction(catchRecordId, '/edit-start', options, 'POST')
+    startEdit({ catchRecordId, amendmentReason, ...options }) {
+      return recordAction(
+        catchRecordId,
+        '/edit-start',
+        { ...options, payload: { amendmentReason } },
+        'POST'
+      )
     }
   }
 }

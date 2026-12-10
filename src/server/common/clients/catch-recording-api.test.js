@@ -37,7 +37,13 @@ describe('Catch Recording complete API client', () => {
     ['replaceRecord', 'PUT', '', { payload: { trip: {} } }, { trip: {} }],
     ['submitRecord', 'POST', '/submission', {}, undefined],
     ['completeRecord', 'POST', '/completion', {}, undefined],
-    ['startEdit', 'POST', '/edit-start', {}, undefined]
+    [
+      'startEdit',
+      'POST',
+      '/edit-start',
+      { amendmentReason: 'Correct the return port' },
+      { amendmentReason: 'Correct the return port' }
+    ]
   ])(
     'Should call %s using the version and idempotency key',
     async (method, verb, suffix, options, payload) => {

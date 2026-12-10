@@ -303,6 +303,9 @@ describe('Live catch records and section persistence', () => {
           return record
         }
         if (pathname.endsWith('/edit-start')) {
+          if (!JSON.parse(options.body ?? '{}').amendmentReason) {
+            throw new Error('edit-start requires an amendmentReason')
+          }
           record = {
             ...record,
             status: 'DRAFT',
@@ -1353,7 +1356,9 @@ describe('Live catch records and section persistence', () => {
       url.endsWith('/edit-start')
     )
     expect(edit[1].headers['If-Match']).toBe('5')
-    expect(edit[1].body).toBeUndefined()
+    expect(JSON.parse(edit[1].body)).toEqual({
+      amendmentReason: 'Correct the return port'
+    })
     const reviewed = await call('GET', reviewPath)
     expect(reviewed.statusCode).toBe(200)
     const $review = load(reviewed.result)
@@ -1501,10 +1506,44 @@ describe('Live catch records and section persistence', () => {
       reasonKey
     })
     expect(failed.statusCode).toBe(503)
+    const $failed = load(failed.result)
+    expect($failed('form textarea#editReason')).toHaveLength(1)
+    expect($failed('.govuk-error-summary').text()).toContain(
+      'Catch Recording Service is temporarily unavailable'
+    )
+    expect($failed('.govuk-error-message')).toHaveLength(0)
+    expect($failed('textarea#editReason').val().trim()).toBe('Correction')
     expect(record.status).toBe('SUBMITTED')
     expect(failed.request.yar.get('amendment').reasonProvided).not.toBe(true)
     const review = await call('GET', `/records/${record.id}/edit-review`)
     expect(review.headers.location).toBe(path)
+  })
+
+  test('Should show the API rejecting the edit reason as an error on the reason field', async () => {
+    record.status = 'SUBMITTED'
+    const path = `/records/${record.id}/edit-reason`
+    const opened = await call('GET', path)
+    const reasonKey = load(opened.result)('input[name="reasonKey"]').val()
+    const upstream = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation((url, options) =>
+      url.endsWith('/edit-start')
+        ? Promise.resolve({ status: 400, json: async () => ({}) })
+        : upstream(url, options)
+    )
+
+    const failed = await call('POST', path, {
+      editReason: 'Correction',
+      reasonKey
+    })
+    const $failed = load(failed.result)
+
+    expect(failed.statusCode).toBe(400)
+    expect($failed('.govuk-error-summary a').attr('href')).toBe('#editReason')
+    expect($failed('.govuk-error-message').text()).toContain(
+      'Your reason for editing could not be saved. Check it and try again'
+    )
+    expect($failed('textarea#editReason').val().trim()).toBe('Correction')
+    expect(record.status).toBe('SUBMITTED')
   })
 
   test('Should reject repeated gear types before starting an amendment', async () => {

@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite'
 import { NodePackageImporter } from 'sass-embedded'
 
+import { postcssPointerFocus } from './scripts/postcss-pointer-focus.js'
+
 export default defineConfig({
   base: '/public',
   publicDir: 'src/client/public',
@@ -17,6 +19,7 @@ export default defineConfig({
     sourcemap: true
   },
   css: {
+    postcss: { plugins: [postcssPointerFocus()] },
     preprocessorOptions: {
       scss: {
         api: 'modern-compiler',

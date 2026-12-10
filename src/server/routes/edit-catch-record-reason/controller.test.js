@@ -154,13 +154,39 @@ describe('#editCatchRecordReasonSubmitController', () => {
   })
 
   test('Should reject a reason longer than the maximum length', async () => {
-    const { statusCode } = await server.inject({
+    const { statusCode, result } = await server.inject({
       method: 'POST',
       url: '/records/submitted-1/edit-reason',
-      payload: { editReason: 'a'.repeat(2001) }
+      payload: { editReason: 'a'.repeat(201) }
     })
 
     expect(statusCode).toBe(statusCodes.badRequest)
+    expect(load(result)('.govuk-error-message').text()).toContain(
+      'Enter a reason for editing this catch record (200 characters or fewer)'
+    )
+  })
+
+  test('Should accept a reason of exactly the maximum length', async () => {
+    const { statusCode } = await server.inject({
+      method: 'POST',
+      url: '/records/submitted-1/edit-reason',
+      payload: { editReason: 'a'.repeat(200) }
+    })
+
+    expect(statusCode).toBe(303)
+  })
+
+  test('Should reject a reason with characters the Catch Recording API does not accept', async () => {
+    const { statusCode, result } = await server.inject({
+      method: 'POST',
+      url: '/records/submitted-1/edit-reason',
+      payload: { editReason: 'Corrected the weight, as requested.' }
+    })
+
+    expect(statusCode).toBe(statusCodes.badRequest)
+    expect(load(result)('.govuk-error-message').text()).toContain(
+      'Reason for editing must only include letters, numbers and spaces'
+    )
   })
 
   test('Should 404 for an unknown record on submit', async () => {

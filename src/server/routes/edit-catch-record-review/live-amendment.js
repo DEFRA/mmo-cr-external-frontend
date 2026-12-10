@@ -86,6 +86,7 @@ export async function startAmendment(request, h) {
     catchRecordId: record.id,
     version: amendment.version,
     idempotencyKey: amendment.key,
+    amendmentReason: request.payload.editReason,
     correlationId
   })
   request.yar.set('journey', { ...journey, version: saved.version })

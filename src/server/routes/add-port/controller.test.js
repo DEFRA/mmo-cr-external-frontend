@@ -80,6 +80,8 @@ describe('#addPortController', () => {
     expect($('[data-port-search]').hasClass('app-autocomplete__input')).toBe(
       true
     )
+    expect($('#port').attr('role')).toBe('combobox')
+    expect($('#port').attr('aria-expanded')).toBe('false')
     expect($('.app-autocomplete__arrow').attr('aria-hidden')).toBe('true')
     expect($('label[for="port"]').text().trim()).toBe(
       'Enter the port or closest port you set off from'
