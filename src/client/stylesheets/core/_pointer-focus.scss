@@ -1,0 +1,6 @@
+// Pairs with scripts/postcss-pointer-focus.js, which hides GOV.UK focus styles
+// after a mouse/touch release. This also hides the browser's default
+// :focus-visible ring that text inputs would otherwise show instead.
+.app-pointer-focus :focus-visible:not(:active) {
+  outline: none;
+}

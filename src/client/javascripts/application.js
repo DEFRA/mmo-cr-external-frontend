@@ -12,6 +12,7 @@ import { initialiseStatisticalAreaSearch } from './modules/statistical-area-sear
 import { initialisePortSearch } from './modules/port-search.js'
 import { initialiseSpeciesSearch } from './modules/species-search.js'
 import { initialiseClearInputErrors } from './clear-input-error.js'
+import { initialisePointerFocus } from './pointer-focus.js'
 
 import { initSpeciesWeightToggle } from './species-weight-toggle.js'
 import { initialiseGuidancePrintButton } from './guidance-print.js'
@@ -22,6 +23,7 @@ createAll(ErrorSummary)
 createAll(PasswordInput)
 createAll(Radios)
 createAll(SkipLink)
+initialisePointerFocus()
 initSpeciesWeightToggle()
 initialiseGuidancePrintButton()
 initialiseSpeciesSearch()

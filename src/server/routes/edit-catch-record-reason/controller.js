@@ -14,11 +14,81 @@ import {
 } from '../edit-catch-record-review/live-amendment.js'
 
 const templatePath = 'edit-catch-record-reason/index'
-const EDIT_REASON_MAX_LENGTH = 2000
+// Mirrors the Catch Recording API edit-start `amendmentReason` contract.
+const EDIT_REASON_MAX_LENGTH = 200
+const EDIT_REASON_PATTERN = /^[A-Za-z0-9 ]+$/
 const defaultPageTitle = () =>
   t('web.edit-catch-record-reason.controller.js.copy.18.1')
 const lateRecordPageTitle = () =>
   t('web.edit-catch-record-reason.controller.js.copy.19.1')
+
+function editReasonErrorText(error) {
+  const type = error?.details?.find(
+    (detail) => detail.path?.[0] === 'editReason'
+  )?.type
+  if (type === 'string.max') {
+    return t('editReason.error.maxLength', { max: EDIT_REASON_MAX_LENGTH })
+  }
+  if (type === 'string.pattern.base') {
+    return t('editReason.error.invalidCharacters')
+  }
+  return t('web.edit-catch-record-reason.controller.js.copy.110.1')
+}
+
+const REASON_REJECTED_STATUSES = new Set([
+  statusCodes.badRequest,
+  statusCodes.unprocessableEntity
+])
+const RETRYABLE_STATUSES = new Set([
+  statusCodes.conflict,
+  statusCodes.preconditionFailed
+])
+
+function submitErrorDetails(error) {
+  const status = error.output?.statusCode
+  if (REASON_REJECTED_STATUSES.has(status)) {
+    return { status, text: t('editReason.error.notSaved'), field: true }
+  }
+  if (RETRYABLE_STATUSES.has(status)) {
+    const text = error.data?.catchRecordError
+      ? error.message
+      : t(`catchRecord.error.save.${status}`)
+    return { status, text, field: false }
+  }
+  if (status >= statusCodes.internalServerError) {
+    return { status, text: t('catchRecord.error.unavailable'), field: false }
+  }
+  return null
+}
+
+// Keeps the user on the reason form with an error summary when the Catch
+// Recording API rejects edit-start, instead of replacing it with an error page.
+function reasonErrors(text, { field = true } = {}) {
+  return {
+    errorSummary: {
+      titleText: t('common.errorSummary.title'),
+      errorList: [field ? { text, href: '#editReason' } : { text }]
+    },
+    fieldErrors: field ? { editReason: text } : {}
+  }
+}
+
+async function renderSubmitError(request, h, error) {
+  const details = submitErrorDetails(error)
+  if (!details) {
+    throw error
+  }
+  let context
+  try {
+    context = await reasonContext(request, {
+      values: request.payload,
+      ...reasonErrors(details.text, { field: details.field })
+    })
+  } catch {
+    throw error
+  }
+  return h.view(templatePath, context).code(details.status)
+}
 
 function findRecord(recordId) {
   const record = getData('allRecords').find(
@@ -88,24 +158,19 @@ export const editCatchRecordReasonSubmitController = {
           .trim()
           .min(1)
           .max(EDIT_REASON_MAX_LENGTH)
+          .pattern(EDIT_REASON_PATTERN)
           .required(),
         reasonKey: Joi.string().uuid().optional()
       }),
-      async failAction(request, h) {
+      async failAction(request, h, error) {
+        const errorText = editReasonErrorText(error)
         if (liveCatchRecords()) {
-          const liveErrorText = t('editReason.error.maxLength', {
-            max: EDIT_REASON_MAX_LENGTH
-          })
           return h
             .view(
               templatePath,
               await reasonContext(request, {
                 values: request.payload,
-                errorSummary: {
-                  titleText: t('common.errorSummary.title'),
-                  errorList: [{ text: liveErrorText, href: '#editReason' }]
-                },
-                fieldErrors: { editReason: liveErrorText }
+                ...reasonErrors(errorText)
               })
             )
             .code(statusCodes.badRequest)
@@ -114,19 +179,11 @@ export const editCatchRecordReasonSubmitController = {
         const { recordId } = request.params
         findRecord(recordId)
 
-        const errorText = t(
-          'web.edit-catch-record-reason.controller.js.copy.110.1'
-        )
-
         return h
           .view(
             templatePath,
             viewContext(recordId, {
-              errorSummary: {
-                titleText: t('common.errorSummary.title'),
-                errorList: [{ text: errorText, href: '#editReason' }]
-              },
-              fieldErrors: { editReason: errorText },
+              ...reasonErrors(errorText),
               values: request.payload
             })
           )
@@ -135,9 +192,13 @@ export const editCatchRecordReasonSubmitController = {
       }
     }
   },
-  handler(request, h) {
+  async handler(request, h) {
     if (liveCatchRecords()) {
-      return startAmendment(request, h)
+      try {
+        return await startAmendment(request, h)
+      } catch (error) {
+        return renderSubmitError(request, h, error)
+      }
     }
     const { recordId } = request.params
 

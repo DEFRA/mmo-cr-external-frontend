@@ -1783,11 +1783,27 @@
       "state": "needs_review"
     }
   },
+  "editReason.error.invalidCharacters": {
+    "comment": "Validation error when the edit reason contains characters other than letters, numbers and spaces.",
+    "en": "Reason for editing must only include letters, numbers and spaces",
+    "cy": {
+      "value": "Rhaid i’r rheswm dros olygu gynnwys llythrennau, rhifau a bylchau yn unig",
+      "state": "needs_review"
+    }
+  },
   "editReason.error.maxLength": {
     "comment": "Validation error when the edit reason exceeds the maximum length.",
     "en": "Enter a reason for editing this catch record ({{max}} characters or fewer)",
     "cy": {
       "value": "Rhowch reswm dros olygu’r cofnod dalfa hwn ({{max}} nod neu lai)",
+      "state": "needs_review"
+    }
+  },
+  "editReason.error.notSaved": {
+    "comment": "Error shown on the edit reason page when the Catch Recording service rejects the reason on submit.",
+    "en": "Your reason for editing could not be saved. Check it and try again",
+    "cy": {
+      "value": "Nid oedd modd cadw eich rheswm dros olygu. Gwiriwch ef a rhowch gynnig arall arni",
       "state": "needs_review"
     }
   },
