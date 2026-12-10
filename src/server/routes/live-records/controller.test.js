@@ -1546,6 +1546,53 @@ describe('Live catch records and section persistence', () => {
     expect(record.status).toBe('SUBMITTED')
   })
 
+  describe('when edit-start fails', () => {
+    async function submitWithFailingEditStart(status, { failReload } = {}) {
+      record.status = 'SUBMITTED'
+      const path = `/records/${record.id}/edit-reason`
+      const opened = await call('GET', path)
+      const reasonKey = load(opened.result)('input[name="reasonKey"]').val()
+      const upstream = fetchMock.getMockImplementation()
+      let editStartFailed = false
+      fetchMock.mockImplementation((url, options) => {
+        if (url.endsWith('/edit-start')) {
+          editStartFailed = true
+          return Promise.resolve({ status, json: async () => ({}) })
+        }
+        if (failReload && editStartFailed) {
+          return Promise.resolve({ status: 503, json: async () => ({}) })
+        }
+        return upstream(url, options)
+      })
+      return call('POST', path, { editReason: 'Correction', reasonKey })
+    }
+
+    test('Should show the API conflict message in the error summary', async () => {
+      const failed = await submitWithFailingEditStart(409)
+      const $failed = load(failed.result)
+
+      expect(failed.statusCode).toBe(409)
+      expect($failed('.govuk-error-summary').text()).toContain(
+        'The record has changed or a request is still in progress. Reload it before trying again.'
+      )
+      expect($failed('.govuk-error-message')).toHaveLength(0)
+    })
+
+    test('Should show the error page when the user is not allowed to edit the record', async () => {
+      const failed = await submitWithFailingEditStart(403)
+
+      expect(failed.statusCode).toBe(403)
+      expect(load(failed.result)('textarea#editReason')).toHaveLength(0)
+    })
+
+    test('Should show the original error page when the reason form cannot be reloaded', async () => {
+      const failed = await submitWithFailingEditStart(400, { failReload: true })
+
+      expect(failed.statusCode).toBe(400)
+      expect(load(failed.result)('textarea#editReason')).toHaveLength(0)
+    })
+  })
+
   test('Should reject repeated gear types before starting an amendment', async () => {
     record.gears.push({
       ...record.gears[0],

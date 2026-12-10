@@ -45,10 +45,7 @@ const RETRYABLE_STATUSES = new Set([
 ])
 
 function submitErrorDetails(error) {
-  if (!Boom.isBoom(error)) {
-    return null
-  }
-  const status = error.output.statusCode
+  const status = error.output?.statusCode
   if (REASON_REJECTED_STATUSES.has(status)) {
     return { status, text: t('editReason.error.notSaved'), field: true }
   }
@@ -66,6 +63,16 @@ function submitErrorDetails(error) {
 
 // Keeps the user on the reason form with an error summary when the Catch
 // Recording API rejects edit-start, instead of replacing it with an error page.
+function reasonErrors(text, { field = true } = {}) {
+  return {
+    errorSummary: {
+      titleText: t('common.errorSummary.title'),
+      errorList: [field ? { text, href: '#editReason' } : { text }]
+    },
+    fieldErrors: field ? { editReason: text } : {}
+  }
+}
+
 async function renderSubmitError(request, h, error) {
   const details = submitErrorDetails(error)
   if (!details) {
@@ -75,15 +82,7 @@ async function renderSubmitError(request, h, error) {
   try {
     context = await reasonContext(request, {
       values: request.payload,
-      errorSummary: {
-        titleText: t('common.errorSummary.title'),
-        errorList: [
-          details.field
-            ? { text: details.text, href: '#editReason' }
-            : { text: details.text }
-        ]
-      },
-      fieldErrors: details.field ? { editReason: details.text } : {}
+      ...reasonErrors(details.text, { field: details.field })
     })
   } catch {
     throw error
@@ -171,11 +170,7 @@ export const editCatchRecordReasonSubmitController = {
               templatePath,
               await reasonContext(request, {
                 values: request.payload,
-                errorSummary: {
-                  titleText: t('common.errorSummary.title'),
-                  errorList: [{ text: errorText, href: '#editReason' }]
-                },
-                fieldErrors: { editReason: errorText }
+                ...reasonErrors(errorText)
               })
             )
             .code(statusCodes.badRequest)
@@ -188,11 +183,7 @@ export const editCatchRecordReasonSubmitController = {
           .view(
             templatePath,
             viewContext(recordId, {
-              errorSummary: {
-                titleText: t('common.errorSummary.title'),
-                errorList: [{ text: errorText, href: '#editReason' }]
-              },
-              fieldErrors: { editReason: errorText },
+              ...reasonErrors(errorText),
               values: request.payload
             })
           )

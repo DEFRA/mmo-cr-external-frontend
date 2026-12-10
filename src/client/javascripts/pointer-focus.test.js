@@ -41,6 +41,16 @@ describe('Pointer focus', () => {
     expect(isPointerMode()).toBe(true)
   })
 
+  test('Should keep focus styles hidden while typing in a clicked textarea', () => {
+    const textarea = document.createElement('textarea')
+    document.body.append(textarea)
+    textarea.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    press(textarea, 'a')
+
+    expect(isPointerMode()).toBe(true)
+    textarea.remove()
+  })
+
   test('Should restore focus styles when navigating with Tab', () => {
     input.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     press(input, 'Tab')

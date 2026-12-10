@@ -14,15 +14,12 @@ const textEntryInputTypes = new Set([
 ])
 
 function isTextEntry(element) {
-  if (!element) {
-    return false
-  }
   if (element.isContentEditable || element.tagName === 'TEXTAREA') {
     return true
   }
   return (
     element.tagName === 'INPUT' &&
-    textEntryInputTypes.has((element.type || 'text').toLowerCase())
+    textEntryInputTypes.has(element.type.toLowerCase())
   )
 }
 
