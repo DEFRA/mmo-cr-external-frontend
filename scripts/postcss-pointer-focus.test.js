@@ -1,4 +1,7 @@
-import { postcssPointerFocus, scopeFocusSelector } from './postcss-pointer-focus.js'
+import {
+  postcssPointerFocus,
+  scopeFocusSelector
+} from './postcss-pointer-focus.js'
 
 const guard = ':where(:active, :not(.app-pointer-focus *))'
 
@@ -8,7 +11,9 @@ describe('postcss-pointer-focus', () => {
       `.govuk-input:focus${guard}`
     )
     expect(
-      scopeFocusSelector('.govuk-radios__input:focus + .govuk-radios__label::before')
+      scopeFocusSelector(
+        '.govuk-radios__input:focus + .govuk-radios__label::before'
+      )
     ).toBe(`.govuk-radios__input:focus${guard} + .govuk-radios__label::before`)
     expect(scopeFocusSelector('a:not(:hover):not(:focus)')).toBe(
       `a:not(:hover):not(:focus${guard})`
