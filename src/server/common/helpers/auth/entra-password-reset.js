@@ -12,6 +12,7 @@ const MS_PER_SECOND = 1000
 /** Outcomes the reset screens react to; every other failure is `unavailable`. */
 export const passwordResetFailure = {
   invalidCode: 'invalid_code',
+  codeAlreadyUsed: 'code_already_used',
   tooManyCodeAttempts: 'too_many_code_attempts',
   expired: 'expired',
   passwordTooShort: 'password_too_short',
@@ -123,45 +124,48 @@ async function sendCode(continuationToken) {
   return challenge
 }
 
+/** Starts an Entra reset and emails a code; an unknown address gets no code. */
+async function requestCode(email) {
+  try {
+    const started = await resetPost('start', {
+      username: email,
+      challenge_type: CHALLENGE_TYPES
+    })
+    return await sendCode(started.continuation_token)
+  } catch (error) {
+    if (error?.errorCode === 'user_not_found') {
+      return { continuation_token: null }
+    }
+    throw toResetError(error)
+  }
+}
+
 /**
  * Starts a reset and emails a code. An unknown address is handled exactly like
  * a known one, so the journey never reveals which accounts exist.
  */
 export async function startPasswordReset(request, email) {
   discardPendingPasswordReset(request)
-
-  try {
-    const started = await resetPost('start', {
-      username: email,
-      challenge_type: CHALLENGE_TYPES
-    })
-    return storeChallenge(
-      request,
-      await sendCode(started.continuation_token),
-      email
-    )
-  } catch (error) {
-    if (error?.errorCode === 'user_not_found') {
-      return storeChallenge(request, { continuation_token: null }, email)
-    }
-    throw toResetError(error)
-  }
+  return storeChallenge(request, await requestCode(email), email)
 }
 
-/** Emails a new code; the previous code stops working. */
+/**
+ * Emails a new code by starting a fresh Entra reset. Calling `challenge` again
+ * on the current token sends a new code but Entra leaves the previous code
+ * valid, so only the newest reset's continuation token is kept.
+ */
 export async function resendPasswordResetCode(request) {
   const pending = requirePending(request)
-  if (!pending.continuationToken || pending.verified) {
+  if (!pending.continuationToken) {
     return savePending(request, { ...pending, attempts: 0 })
   }
 
   try {
-    const challenge = await sendCode(pending.continuationToken)
-    return savePending(request, {
-      ...pending,
-      continuationToken: challenge.continuation_token,
-      attempts: 0
-    })
+    return storeChallenge(
+      request,
+      await requestCode(pending.email),
+      pending.email
+    )
   } catch (error) {
     discardPendingPasswordReset(request)
     throw toResetError(error)
@@ -178,9 +182,17 @@ function recordWrongCode(request, pending) {
   throw new PasswordResetError(passwordResetFailure.invalidCode)
 }
 
-/** Checks the emailed code; on success the user may choose a new password. */
+/**
+ * Checks the emailed code; on success the user may choose a new password.
+ * An expired code keeps the reset so the user can request a new code.
+ */
 export async function verifyPasswordResetCode(request, code) {
   const pending = requirePending(request)
+
+  // Entra has already accepted this reset's code, so it cannot be used again.
+  if (pending.verified) {
+    throw new PasswordResetError(passwordResetFailure.codeAlreadyUsed)
+  }
 
   // No Entra reset exists for an unknown address, so every code is wrong.
   if (!pending.continuationToken) {
@@ -203,7 +215,9 @@ export async function verifyPasswordResetCode(request, code) {
     if (resetError.reason === passwordResetFailure.invalidCode) {
       return recordWrongCode(request, pending)
     }
-    discardPendingPasswordReset(request)
+    if (resetError.reason !== passwordResetFailure.expired) {
+      discardPendingPasswordReset(request)
+    }
     throw resetError
   }
 }

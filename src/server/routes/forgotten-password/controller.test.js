@@ -219,14 +219,34 @@ describe('Forgotten password journey', () => {
       'Your password must be at least 8 characters'
     ],
     [
-      { password: 'abcdefgh', confirmPassword: 'abcdefgh' },
+      { password: 'abcdefg1!', confirmPassword: 'abcdefg1!' },
       'password',
-      'Your password must contain at least 3 of these: lowercase letters, capital letters, numbers and symbols. It has no capital letters, numbers or symbols'
+      'Your password must include an uppercase letter'
     ],
     [
-      { password: 'abcdEFGH', confirmPassword: 'abcdEFGH' },
+      { password: 'Abcdefgh!', confirmPassword: 'Abcdefgh!' },
       'password',
-      'It has no numbers or symbols'
+      'Your password must include a number'
+    ],
+    [
+      { password: 'Abcdefg1', confirmPassword: 'Abcdefg1' },
+      'password',
+      'Your password must include a special character'
+    ],
+    [
+      { password: 'Abcd efg1', confirmPassword: 'Abcd efg1' },
+      'password',
+      'Your password must include a special character'
+    ],
+    [
+      { password: 'abcdefgh', confirmPassword: 'abcdefgh' },
+      'password',
+      'Your password must include an uppercase letter'
+    ],
+    [
+      { password: 'ABCDEFGH', confirmPassword: 'ABCDEFGH' },
+      'password',
+      'Your password must include a number'
     ],
     [
       { password: 'Abcdefg1!', confirmPassword: 'Abcdefg2!' },

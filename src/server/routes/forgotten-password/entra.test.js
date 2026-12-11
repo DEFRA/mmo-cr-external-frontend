@@ -197,7 +197,7 @@ describe('Forgotten password with Entra native authentication', () => {
     )
     expect(attempt.response.statusCode).toBe(statusCodes.badRequest)
     expect(load(attempt.response.result)('#code-error').text()).toContain(
-      'The reset code you entered is incorrect'
+      'Enter the correct reset code'
     )
     expect(entra.challenge).not.toHaveBeenCalled()
     expect(entra.continue).not.toHaveBeenCalled()
@@ -212,7 +212,7 @@ describe('Forgotten password with Entra native authentication', () => {
 
     expect(wrong.response.statusCode).toBe(statusCodes.badRequest)
     expect(load(wrong.response.result)('#code-error').text()).toContain(
-      'The reset code you entered is incorrect'
+      'Enter the correct reset code'
     )
 
     let current = wrong
@@ -227,32 +227,102 @@ describe('Forgotten password with Entra native authentication', () => {
     )
   })
 
-  test('Sends a new code using the current continuation token', async () => {
+  test('Starts a fresh Entra reset for a new code so the previous code stops working', async () => {
+    let tokenCount = 0
+    entra.start.mockImplementation(() =>
+      json(200, { continuation_token: `ct-start-${++tokenCount}` })
+    )
+    entra.challenge.mockImplementation(({ continuation_token: token }) =>
+      json(200, {
+        continuation_token: token.replace('start', 'challenge'),
+        challenge_type: 'oob'
+      })
+    )
+    const email = uniqueEmail()
+    const { cookie } = await startReset(email)
+    const resent = await inject('POST', '/forgotten-password/code/resend', {
+      cookie
+    })
+    await submitCode(cookieFrom(resent, cookie))
+
+    expect(resent.headers.location).toBe('/forgotten-password/code')
+    expect(calls().slice(2)).toEqual([
+      {
+        endpoint: 'start',
+        body: {
+          client_id: CLIENT_ID,
+          username: email,
+          challenge_type: 'oob redirect'
+        }
+      },
+      {
+        endpoint: 'challenge',
+        body: {
+          client_id: CLIENT_ID,
+          continuation_token: 'ct-start-2',
+          challenge_type: 'oob redirect'
+        }
+      },
+      {
+        endpoint: 'continue',
+        body: {
+          client_id: CLIENT_ID,
+          continuation_token: 'ct-challenge-2',
+          grant_type: 'oob',
+          oob: '12345678'
+        }
+      }
+    ])
+  })
+
+  test('Sends a new code to an unknown address without calling Entra', async () => {
+    entra.start.mockImplementationOnce(() =>
+      json(400, { error: 'user_not_found' })
+    )
     const { cookie } = await startReset()
     const resent = await inject('POST', '/forgotten-password/code/resend', {
       cookie
     })
 
     expect(resent.headers.location).toBe('/forgotten-password/code')
-    expect(entra.challenge).toHaveBeenCalledTimes(2)
-    expect(calls().at(-1)).toEqual({
-      endpoint: 'challenge',
-      body: {
-        client_id: CLIENT_ID,
-        continuation_token: 'ct-challenge',
-        challenge_type: 'oob redirect'
-      }
+    expect(entra.start).toHaveBeenCalledTimes(1)
+    expect(entra.challenge).not.toHaveBeenCalled()
+  })
+
+  test('Starts again when Entra cannot send a new code', async () => {
+    const { cookie } = await startReset()
+    entra.start.mockImplementationOnce(() =>
+      json(500, { error: 'server_error' })
+    )
+    const resent = await inject('POST', '/forgotten-password/code/resend', {
+      cookie
     })
+    const startPage = await followRedirect(resent, cookie)
+    const codePage = await inject('GET', '/forgotten-password/code', {
+      cookie: cookieFrom(startPage, cookieFrom(resent, cookie))
+    })
+
+    expect(resent.headers.location).toBe('/forgotten-password')
+    expect(load(startPage.result)('.govuk-error-summary').text()).toContain(
+      'We could not send you a new code'
+    )
+    expect(codePage.headers.location).toBe('/forgotten-password')
   })
 
   test.each([
-    ['password_too_weak', 'Your password is not strong enough'],
+    [
+      'password_too_weak',
+      'Your password does not meet the password requirements'
+    ],
     ['password_too_short', 'Your password must be at least 8 characters'],
     ['password_recently_used', 'You have used this password recently'],
-    ['password_banned', 'This password is too common'],
+    [
+      'password_banned',
+      'Your password does not meet the password requirements'
+    ],
     [
       'password_is_invalid',
-      'Your password contains a character that cannot be used'
+      'Your password does not meet the password requirements'
     ]
   ])(
     'Explains an Entra %s rejection and lets the user try again',
@@ -276,17 +346,61 @@ describe('Forgotten password with Entra native authentication', () => {
     }
   )
 
-  test('Starts again when the reset has expired at Entra', async () => {
+  test('Shows an expired code on the code page and lets the user request a new one', async () => {
     entra.continue.mockImplementationOnce(() =>
       json(400, { error: 'expired_token' })
     )
     const { cookie } = await startReset()
     const expired = await submitCode(cookie)
+    const resent = await inject('POST', '/forgotten-password/code/resend', {
+      cookie: expired.cookie
+    })
+    const verified = await submitCode(cookieFrom(resent, expired.cookie))
+
+    expect(expired.response.statusCode).toBe(statusCodes.badRequest)
+    expect(load(expired.response.result)('#code-error').text()).toContain(
+      'Your reset code has expired. Request a new code.'
+    )
+    expect(resent.headers.location).toBe('/forgotten-password/code')
+    expect(entra.start).toHaveBeenCalledTimes(2)
+    expect(verified.response.headers.location).toBe(
+      '/forgotten-password/new-password'
+    )
+  })
+
+  test('Says a reset code has already been used, then accepts a new code', async () => {
+    const { cookie } = await startReset()
+    const verified = await submitCode(cookie)
+    const reused = await submitCode(verified.cookie)
+    const resent = await inject('POST', '/forgotten-password/code/resend', {
+      cookie: reused.cookie
+    })
+    const newPasswordPage = await inject(
+      'GET',
+      '/forgotten-password/new-password',
+      { cookie: cookieFrom(resent, reused.cookie) }
+    )
+    const reverified = await submitCode(cookieFrom(resent, reused.cookie))
+
+    expect(reused.response.statusCode).toBe(statusCodes.badRequest)
+    expect(load(reused.response.result)('#code-error').text()).toContain(
+      'This reset code has already been used. Request a new code.'
+    )
+    expect(entra.continue).toHaveBeenCalledTimes(2)
+    expect(resent.headers.location).toBe('/forgotten-password/code')
+    expect(newPasswordPage.headers.location).toBe('/forgotten-password')
+    expect(reverified.response.headers.location).toBe(
+      '/forgotten-password/new-password'
+    )
+  })
+
+  test('Starts again when the reset session has expired', async () => {
+    const expired = await submitCode(undefined)
     const startPage = await followRedirect(expired.response, expired.cookie)
 
     expect(expired.response.headers.location).toBe('/forgotten-password')
     expect(load(startPage.result)('.govuk-error-summary').text()).toContain(
-      'Your reset code has expired'
+      'Your reset code has expired. Request a new code.'
     )
   })
 
