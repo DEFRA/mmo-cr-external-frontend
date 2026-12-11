@@ -128,10 +128,11 @@ export const draftSubmitController = {
         version: action.version,
         correlationId
       })
-      // Deleting a draft starts a fresh catch record, as "Create a new catch record" does.
-      request.yar.set('journey', {})
+      if (getJourneyState(request).catchRecordId === action.id) {
+        request.yar.set('journey', {})
+      }
       request.yar.clear('draftAction')
-      return h.redirect('/select-vessel').code(statusCodes.seeOther)
+      return h.redirect('/records').code(statusCodes.seeOther)
     }
     if (!liveCatchRecords()) {
       throw Boom.conflict(t('catchRecord.error.liveSavingRequired'), {

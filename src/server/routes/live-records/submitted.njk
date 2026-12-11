@@ -19,6 +19,15 @@
             <h3 id="submitted-summary-{{ loop.index }}" class="govuk-heading-m">{{ section.gearName }}</h3>
           {% elif section.kind == "species" %}
             <h3 id="submitted-summary-{{ loop.index }}" class="govuk-heading-m">{{ section.speciesName }}</h3>
+          {% elif loop.first and latestPdf %}
+            <div class="app-heading-with-action">
+              <h2 id="submitted-summary-{{ loop.index }}" class="govuk-heading-l">{{ section.heading }}</h2>
+              {{ govukButton({
+                text: t('web.live-records.submitted.copy.35.1'),
+                href: recordPath + "/submissions/" + latestPdf.submissionNumber + "/pdf",
+                classes: "app-heading-with-action__button"
+              }) }}
+            </div>
           {% else %}
             <h2 id="submitted-summary-{{ loop.index }}" class="govuk-heading-l">{{ section.heading }}</h2>
           {% endif %}
@@ -28,16 +37,7 @@
           {{ govukSummaryList({ rows: section.rows }) }}
         </section>
       {% endfor %}
-      <div class="govuk-button-group">
-        {{ govukButton({ text: t('web.live-records.submitted.copy.32.1'), href: recordPath + "/edit-reason" }) }}
-        {% if latestPdf %}
-          {{ govukButton({
-            text: t('web.live-records.submitted.copy.35.1'),
-            href: recordPath + "/submissions/" + latestPdf.submissionNumber + "/pdf",
-            classes: "govuk-button--secondary"
-          }) }}
-        {% endif %}
-      </div>
+      {{ govukButton({ text: t('web.live-records.submitted.copy.32.1'), href: recordPath + "/edit-reason" }) }}
       {% if completionEnabled %}
         <h2 class="govuk-heading-l">{{ t('web.live-records.submitted.copy.42.1') }}</h2>
         <p class="govuk-body">{{ t('web.live-records.submitted.copy.43.1') }}</p>

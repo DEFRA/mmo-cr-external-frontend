@@ -97,6 +97,13 @@ describe('#recordDetailsController', () => {
     expect(downloadButton.attr('type')).toBe('button')
     expect(downloadButton.attr('href')).toBeUndefined()
     expect(downloadButton.closest('form')).toHaveLength(0)
+    expect(
+      downloadButton
+        .closest('.app-heading-with-action')
+        .find('h2')
+        .text()
+        .trim()
+    ).toBe('Trips details')
   })
 
   test('Should render details for an amended record', async () => {
