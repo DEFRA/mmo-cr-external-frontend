@@ -2,7 +2,6 @@ import { load } from 'cheerio'
 
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
-import { config } from '#/config/config.js'
 
 describe('#statisticalAreaOtherController', () => {
   let server
@@ -155,8 +154,6 @@ describe('#statisticalAreaOtherSubmitController', () => {
   })
 
   test('Should resolve a selected API area by code and GUID item route', async () => {
-    const originalToken = config.get('referenceData.token')
-    config.set('referenceData.token', 'test-read-token')
     const feature = {
       type: 'Feature',
       id: 'area-guid',
@@ -206,13 +203,10 @@ describe('#statisticalAreaOtherSubmitController', () => {
       )
     } finally {
       vi.unstubAllGlobals()
-      config.set('referenceData.token', originalToken)
     }
   })
 
   test('Should use bundled coordinates when the API collection has no matching code', async () => {
-    const originalToken = config.get('referenceData.token')
-    config.set('referenceData.token', 'test-read-token')
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -241,13 +235,10 @@ describe('#statisticalAreaOtherSubmitController', () => {
       expect(response.headers.location).toBe('/species-selection')
     } finally {
       vi.unstubAllGlobals()
-      config.set('referenceData.token', originalToken)
     }
   })
 
   test('Should fall back to bundled coordinates when reference data is unavailable', async () => {
-    const originalToken = config.get('referenceData.token')
-    config.set('referenceData.token', 'test-read-token')
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
 
     try {
@@ -264,7 +255,6 @@ describe('#statisticalAreaOtherSubmitController', () => {
       expect(response.headers.location).toBe('/species-selection')
     } finally {
       vi.unstubAllGlobals()
-      config.set('referenceData.token', originalToken)
     }
   })
 

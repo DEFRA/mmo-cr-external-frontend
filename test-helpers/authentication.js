@@ -1,5 +1,6 @@
 import { isSignedIn, signIn } from '#/server/common/helpers/auth/session.js'
 import { storeApiTokens } from '#/server/common/helpers/auth/entra.js'
+import { runWithRequest } from '#/server/common/helpers/auth/request-context.js'
 
 export const TEST_ACCESS_TOKEN = 'test-caller-token'
 export const TEST_ACCOUNT = {
@@ -18,6 +19,14 @@ export function disableTestSignIn(server) {
   server.app[DISABLED_KEY] = true
 }
 
+function storeTestApiTokens(request) {
+  storeApiTokens(request, {
+    accessToken: TEST_ACCESS_TOKEN,
+    refreshToken: null,
+    expiresAt: Number.MAX_SAFE_INTEGER
+  })
+}
+
 export function signInTestUser(request) {
   if (
     request.server.app[DISABLED_KEY] ||
@@ -27,11 +36,22 @@ export function signInTestUser(request) {
     return
   }
   signIn(request, TEST_ACCOUNT)
-  storeApiTokens(request, {
-    accessToken: TEST_ACCESS_TOKEN,
-    refreshToken: null,
-    expiresAt: Number.MAX_SAFE_INTEGER
-  })
+  storeTestApiTokens(request)
+}
+
+// For tests that call handlers directly: runs `callback` as the signed-in test user's request,
+// so reference data clients resolve the test access token.
+export function runAsSignedInUser(callback) {
+  const session = new Map()
+  const request = {
+    yar: {
+      get: (key) => session.get(key),
+      set: (key, value) => session.set(key, value),
+      clear: (key) => session.delete(key)
+    }
+  }
+  storeTestApiTokens(request)
+  return runWithRequest(request, callback)
 }
 
 // A session cookie for the signed-in test user, for chaining requests.

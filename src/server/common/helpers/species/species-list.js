@@ -3,6 +3,8 @@ import { t } from '#/server/common/helpers/i18n/translator.js'
 import Boom from '@hapi/boom'
 
 import { config } from '#/config/config.js'
+import { referenceDataError } from '#/server/common/helpers/reference-data/reference-data-error.js'
+import { currentAccessToken } from '#/server/common/helpers/auth/request-context.js'
 import { createSpeciesReferenceDataClient } from '#/server/common/clients/species-reference-data.js'
 import {
   getJourneyState,
@@ -19,7 +21,7 @@ const DEFAULT_AVAILABLE_SPECIES_CODES = new Set(['COD', 'HAD', 'MAC'])
 
 const speciesReferenceDataClient = createSpeciesReferenceDataClient({
   serviceUrl: config.get('referenceData.serviceUrl'),
-  token: () => config.get('referenceData.token'),
+  token: currentAccessToken,
   timeoutMs: config.get('referenceData.timeoutMs')
 })
 
@@ -28,8 +30,9 @@ export async function getSpeciesCatalogue(request) {
     return await speciesReferenceDataClient.getSpeciesCatalogue(
       request?.headers?.['accept-language']
     )
-  } catch {
-    throw Boom.serverUnavailable(
+  } catch (error) {
+    throw referenceDataError(
+      error,
       'Species reference data is temporarily unavailable'
     )
   }

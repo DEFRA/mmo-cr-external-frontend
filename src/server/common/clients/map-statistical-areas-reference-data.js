@@ -2,6 +2,7 @@ const COLLECTION_PATH = '/api/v1/reference-data/map/statistical-areas'
 const DEFAULT_TIMEOUT_MS = 3000
 const NOT_MODIFIED_STATUS = 304
 const SERVER_ERROR_STATUS = 500
+const UNAUTHORIZED_STATUS = 401
 
 export class MapStatisticalAreasReferenceDataError extends Error {
   constructor(message, statusCode = 503) {
@@ -40,10 +41,16 @@ function validateFeature(feature) {
 
 async function requestReferenceData(config, path, etag) {
   const { serviceUrl, token, timeoutMs, fetchFn } = config
-  const bearerToken = typeof token === 'function' ? token() : token
-  if (!serviceUrl || !bearerToken) {
+  const bearerToken = typeof token === 'function' ? await token() : token
+  if (!serviceUrl) {
     throw new MapStatisticalAreasReferenceDataError(
       'Statistical areas reference data is not configured'
+    )
+  }
+  if (!bearerToken) {
+    throw new MapStatisticalAreasReferenceDataError(
+      'Statistical areas reference data requires a signed-in user access token',
+      UNAUTHORIZED_STATUS
     )
   }
   const controller = new AbortController()

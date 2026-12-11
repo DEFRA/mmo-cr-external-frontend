@@ -5,6 +5,7 @@ const INVALID_RESPONSE_MESSAGE =
 const NOT_MODIFIED_STATUS = 304
 const SERVER_ERROR_STATUS = 500
 const SERVICE_UNAVAILABLE_STATUS = 503
+const UNAUTHORIZED_STATUS = 401
 
 export class PortsReferenceDataError extends Error {
   constructor(message, statusCode = SERVICE_UNAVAILABLE_STATUS) {
@@ -45,9 +46,15 @@ async function requestReferenceData(
   path,
   etag
 ) {
-  const bearerToken = typeof token === 'function' ? token() : token
-  if (!serviceUrl || !bearerToken) {
+  const bearerToken = typeof token === 'function' ? await token() : token
+  if (!serviceUrl) {
     throw new PortsReferenceDataError('Ports reference data is not configured')
+  }
+  if (!bearerToken) {
+    throw new PortsReferenceDataError(
+      'Ports reference data requires a signed-in user access token',
+      UNAUTHORIZED_STATUS
+    )
   }
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
@@ -147,7 +154,7 @@ export function createPortsReferenceDataClient({
     requestReferenceData({ serviceUrl, token, timeoutMs, fetchFn }, path, etag)
 
   async function getPorts() {
-    if (!serviceUrl || !(typeof token === 'function' ? token() : token)) {
+    if (!serviceUrl) {
       throw new PortsReferenceDataError(
         'Ports reference data is not configured'
       )

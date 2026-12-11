@@ -50,6 +50,7 @@ describe('Entra native sign-in', () => {
   let originalFetch
   let entra
   let backend
+  let referenceData
 
   beforeAll(async () => {
     originalAuthentication = config.get('authentication')
@@ -97,11 +98,22 @@ describe('Entra native sign-in', () => {
       )
     }
     backend = vi.fn(() => json(200, { items: [], count: 0, limit: 100 }))
+    referenceData = vi.fn(() =>
+      json(200, {
+        type: 'FeatureCollection',
+        metadata: { dataset: 'map-land' },
+        features: []
+      })
+    )
     originalFetch = globalThis.fetch
     globalThis.fetch = vi.fn(async (url, init) => {
       const target = String(url)
       if (new URL(target).origin === new URL(CATCH_RECORDING_URL).origin) {
         return backend(target, init)
+      }
+      // Reference Data clients read their URL at import, so match the configured one.
+      if (target.startsWith(config.get('referenceData.serviceUrl'))) {
+        return referenceData(target, init)
       }
       if (!target.startsWith(ENTRA_BASE)) {
         return originalFetch(url, init)
@@ -592,6 +604,26 @@ describe('Entra native sign-in', () => {
       expect(backend).toHaveBeenCalled()
       for (const [, init] of backend.mock.calls) {
         expect(init.headers.Authorization).toBe('Bearer user-access-token')
+      }
+    })
+
+    test('Sends the same Entra access token to Reference Data as to Catch Recording', async () => {
+      const cookie = cookieFrom(await submitSignIn())
+
+      expect((await records(cookie)).statusCode).toBe(200)
+      const land = await server.inject({
+        method: 'GET',
+        url: '/map-data/land',
+        headers: { cookie }
+      })
+
+      expect(land.statusCode).toBe(200)
+      expect(referenceData).toHaveBeenCalled()
+      const catchRecordingAuthorization =
+        backend.mock.calls[0][1].headers.Authorization
+      expect(catchRecordingAuthorization).toBe('Bearer user-access-token')
+      for (const [, init] of referenceData.mock.calls) {
+        expect(init.headers.Authorization).toBe(catchRecordingAuthorization)
       }
     })
 

@@ -1,13 +1,15 @@
 import Boom from '@hapi/boom'
 
 import { config } from '#/config/config.js'
+import { currentAccessToken } from '#/server/common/helpers/auth/request-context.js'
+import { referenceDataError } from '#/server/common/helpers/reference-data/reference-data-error.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { createMapStatisticalAreasReferenceDataClient } from '#/server/common/clients/map-statistical-areas-reference-data.js'
 
 const CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400'
 const client = createMapStatisticalAreasReferenceDataClient({
   serviceUrl: config.get('referenceData.serviceUrl'),
-  token: () => config.get('referenceData.token'),
+  token: currentAccessToken,
   timeoutMs: config.get('referenceData.timeoutMs')
 })
 
@@ -42,8 +44,9 @@ export const mapStatisticalAreasCollectionController = {
     try {
       const result = await client.getCollection(request.query)
       return respond(h, request, result, result.body)
-    } catch {
-      throw Boom.serverUnavailable(
+    } catch (error) {
+      throw referenceDataError(
+        error,
         'Statistical areas reference data is temporarily unavailable'
       )
     }
@@ -62,7 +65,8 @@ export const mapStatisticalAreaItemController = {
       if (error.statusCode === statusCodes.notFound) {
         throw Boom.notFound(error.message)
       }
-      throw Boom.serverUnavailable(
+      throw referenceDataError(
+        error,
         'Statistical area reference data is temporarily unavailable'
       )
     }

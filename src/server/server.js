@@ -18,6 +18,7 @@ import { secureContext } from '@defra/hapi-secure-context'
 import { contentSecurityPolicy } from './plugins/content-security-policy.js'
 import { metrics } from '@defra/cdp-metrics'
 import { i18n } from './plugins/i18n.js'
+import { requestContext } from './plugins/request-context.js'
 
 export async function createServer() {
   assertAuthenticationConfiguration()
@@ -62,6 +63,7 @@ export async function createServer() {
     requestLogger,
     requestTracing,
     i18n,
+    requestContext,
     metrics,
     secureContext,
     pulse,

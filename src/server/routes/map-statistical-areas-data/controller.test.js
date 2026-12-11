@@ -1,5 +1,5 @@
+import { TEST_ACCESS_TOKEN } from '#/test-helpers/authentication.js'
 import { createServer } from '#/server/server.js'
-import { config } from '#/config/config.js'
 
 const feature = {
   type: 'Feature',
@@ -19,7 +19,6 @@ const collection = {
 
 describe('#mapStatisticalAreasData routes', () => {
   let server
-  let originalToken
   let fetchMock
 
   beforeAll(async () => {
@@ -32,8 +31,6 @@ describe('#mapStatisticalAreasData routes', () => {
   })
 
   beforeEach(() => {
-    originalToken = config.get('referenceData.token')
-    config.set('referenceData.token', 'test-read-token')
     fetchMock = vi.fn((url) =>
       Promise.resolve({
         ok: true,
@@ -47,7 +44,6 @@ describe('#mapStatisticalAreasData routes', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    config.set('referenceData.token', originalToken)
   })
 
   test('Should proxy the collection as GeoJSON', async () => {
@@ -62,7 +58,7 @@ describe('#mapStatisticalAreasData routes', () => {
       '27D86'
     )
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
-      'Bearer test-read-token'
+      `Bearer ${TEST_ACCESS_TOKEN}`
     )
   })
 

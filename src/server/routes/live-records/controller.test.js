@@ -68,7 +68,7 @@ vi.mock('#/server/common/clients/species-reference-data.js', () => ({
 }))
 
 describe('Live catch records and section persistence', () => {
-  let server, original, record, cookie, fetchMock, originalReferenceToken
+  let server, original, record, cookie, fetchMock
   let vesselSkippers
   let vesselFavourites
 
@@ -109,8 +109,6 @@ describe('Live catch records and section persistence', () => {
 
   beforeEach(() => {
     original = config.get('catchRecording')
-    originalReferenceToken = config.get('referenceData.token')
-    config.set('referenceData.token', 'test-reference-token')
     config.set('catchRecording', {
       ...original,
       enabled: true,
@@ -338,7 +336,6 @@ describe('Live catch records and section persistence', () => {
   })
   afterEach(() => {
     config.set('catchRecording', original)
-    config.set('referenceData.token', originalReferenceToken)
     vi.unstubAllGlobals()
   })
 

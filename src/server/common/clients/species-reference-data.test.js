@@ -163,16 +163,17 @@ describe('#createSpeciesReferenceDataClient', () => {
     expect(second).toBe(first)
   })
 
-  test('Should not make a request when no token is configured', async () => {
+  test('Should not make a request without a user access token', async () => {
     const fetchFn = vi.fn()
     const client = createSpeciesReferenceDataClient({
       serviceUrl: 'http://localhost:3002',
       fetchFn
     })
 
-    await expect(client.getSpeciesCatalogue()).rejects.toThrow(
-      'Species reference data authentication is not configured'
-    )
+    await expect(client.getSpeciesCatalogue()).rejects.toMatchObject({
+      statusCode: 401,
+      message: expect.stringContaining('signed-in user access token')
+    })
     expect(fetchFn).not.toHaveBeenCalled()
   })
 

@@ -22,7 +22,7 @@ describe('vessels-list wrappers', () => {
     const vessels = [{ id: 'vessel-id', name: 'Sea Spray' }]
     vesselsClient.getVessels.mockResolvedValue(vessels)
 
-    expect(clientOptions.value.token()).toBeNull()
+    await expect(clientOptions.value.token()).resolves.toBeNull()
     await expect(getVesselCatalogue()).resolves.toBe(vessels)
   })
 
@@ -33,6 +33,17 @@ describe('vessels-list wrappers', () => {
       isBoom: true,
       output: { statusCode: 503 },
       message: 'Vessels reference data is temporarily unavailable'
+    })
+  })
+
+  test('Should translate a rejected user token to unauthorized', async () => {
+    vesselsClient.getVessels.mockRejectedValue(
+      Object.assign(new Error('rejected'), { statusCode: 401 })
+    )
+
+    await expect(getVesselCatalogue()).rejects.toMatchObject({
+      isBoom: true,
+      output: { statusCode: 401 }
     })
   })
 

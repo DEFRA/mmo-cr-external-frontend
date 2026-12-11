@@ -191,19 +191,16 @@ records, and submit records as described below.
 ### Reference Data Service
 
 Species, vessel, gear, port and map-land reads use the Reference Data Service from the frontend
-server. For host-run development, the service URL defaults to `http://localhost:3002`. Start the
-local backend services and seed their data from the `mmo-cr-backend-local` repository before
-opening these pages. The frontend requires `REFERENCE_DATA_SERVICE_TOKEN`; without it,
-reference-data-backed pages return `503`. For example, stop and restart the frontend with a
-non-empty local development token accepted by the local Authentication Service stub:
+server. For host-run development, the service URL defaults to `http://localhost:3002`; set
+`REFERENCE_DATA_SERVICE_URL` to call a deployed service instead, for example the dev gateway
+`https://mmo-cr-catch-recording-service.api.dev.cdp-int.defra.cloud/reference-data-service`.
 
-```bash
-REFERENCE_DATA_SERVICE_TOKEN=local-dev-token npm run dev
-```
-
-The local stub accepts any non-empty bearer token; this example is for local development only.
-The token must be provided to the frontend process at startup. Setting it in another terminal
-does not update an already-running frontend.
+Every read sends the signed-in user's Entra External ID access token, the same token used for the
+Catch Recording Service, so `ENTRA_API_SCOPES` must request the API scope the Reference Data
+Service accepts as its `ENTRA_AUDIENCE`. The user also needs a User Profile Service role granting
+`reference-data.read`. There is no static service token. If the session has no usable access
+token, or the service rejects it with `401`, the user is signed out and sent back to sign in;
+other failures make reference-data-backed pages return `503`.
 
 Gear selection and favourite gear lookup use the active Reference Data Service catalogue through
 `GET /api/v1/reference-data/gears`; selected records are validated through
@@ -238,15 +235,16 @@ Hull) after starting and seeding the backend stack, run this from the frontend r
 
 ```bash
 curl --fail-with-body -X PUT http://localhost:3002/api/v1/reference-data/ports \
-  -H 'Authorization: Bearer local-dev-token' \
+  -H "Authorization: Bearer $ENTRA_ACCESS_TOKEN" \
   -F 'file=@../mmo-cr-backend-local/datafiles/ports.json;type=application/json'
 ```
 
 This updates only the local Reference Data Service; the frontend continues to accept only active
-API ports. The upload is idempotent if this version is already active.
+API ports. The upload is idempotent if this version is already active. `ENTRA_ACCESS_TOKEN` must be
+an Entra access token for a user whose role grants reference-data write access.
 
 The statistical-area map loads its land and port layers only from the Reference Data Service,
-through same-origin frontend endpoints that keep the bearer token out of browser JavaScript:
+through same-origin frontend endpoints that keep the user's access token out of browser JavaScript:
 
 | Browser endpoint      | Reference Data endpoint                | Map layer               |
 | --------------------- | -------------------------------------- | ----------------------- |
@@ -267,18 +265,15 @@ the bundled subrectangle catalogue, which remains the offline fallback and suppl
 map geometry/choices when the service dataset is incomplete.
 
 When running this frontend with Docker Compose, its `cdp-tenant` network is external and shared
-with the backend Compose project. Start the backend Compose project first, set
-`REFERENCE_DATA_SERVICE_TOKEN` in the shell used by Compose, then start the frontend, for example:
+with the backend Compose project. Start the backend Compose project first, then start the
+frontend with the Entra settings in the shell used by Compose, for example:
 
 ```bash
-REFERENCE_DATA_SERVICE_TOKEN=local-dev-token docker compose up --build -d your-frontend
+docker compose up --build -d your-frontend
 ```
 
-The container
-uses `http://mmo-cr-reference-data-service:3001`; do not use `localhost` for a backend container.
-Production must supply the deployed service URL and an approved bearer-token credential through
-the platform secret/configuration mechanism. The local Authentication Service stub is not real
-authentication and must never be used in production.
+The container uses `http://mmo-cr-reference-data-service:3001`; do not use `localhost` for a
+backend container.
 
 ### Catch Recording draft creation
 

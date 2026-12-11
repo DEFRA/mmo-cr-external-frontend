@@ -79,7 +79,24 @@ describe('#createMapStatisticalAreasReferenceDataClient', () => {
       serviceUrl: 'http://localhost:3002',
       fetchFn
     })
+    await expect(client.getCollection()).rejects.toMatchObject({
+      statusCode: 401,
+      message: expect.stringContaining('signed-in user access token')
+    })
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  test('Should fail closed when the service URL is not configured', async () => {
+    const fetchFn = vi.fn()
+    const client = createMapStatisticalAreasReferenceDataClient({
+      token: 'test-token',
+      fetchFn
+    })
+
     await expect(client.getCollection()).rejects.toThrow('not configured')
+    await expect(client.getFeature('area-guid')).rejects.toThrow(
+      'not configured'
+    )
     expect(fetchFn).not.toHaveBeenCalled()
   })
 

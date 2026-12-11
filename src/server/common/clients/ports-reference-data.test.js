@@ -91,15 +91,30 @@ describe('#createPortsReferenceDataClient', () => {
     const fetchFn = vi.fn().mockResolvedValue(page([firstPort]))
     const client = createPortsReferenceDataClient({
       serviceUrl: 'http://localhost:3002',
-      token: () => token,
+      token: async () => token,
       fetchFn
     })
 
     await client.getPorts()
     token = undefined
 
-    await expect(client.getPorts()).rejects.toThrow('not configured')
+    await expect(client.getPorts()).rejects.toMatchObject({
+      statusCode: 401,
+      message: expect.stringContaining('signed-in user access token')
+    })
     expect(fetchFn).toHaveBeenCalledTimes(1)
+  })
+
+  test('Should fail closed when the service URL is not configured', async () => {
+    const fetchFn = vi.fn()
+    const client = createPortsReferenceDataClient({
+      token: 'test-token',
+      fetchFn
+    })
+
+    await expect(client.getPorts()).rejects.toThrow('not configured')
+    await expect(client.getPort('port-guid')).rejects.toThrow('not configured')
+    expect(fetchFn).not.toHaveBeenCalled()
   })
 
   test('Should reject malformed catalogue pages', async () => {

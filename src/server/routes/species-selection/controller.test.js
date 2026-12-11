@@ -3,6 +3,7 @@ import { load } from 'cheerio'
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { speciesSelectionController } from './controller.js'
+import { runAsSignedInUser } from '#/test-helpers/authentication.js'
 import {
   mockSpeciesReferenceData,
   restoreSpeciesReferenceDataMock,
@@ -50,7 +51,9 @@ describe('#speciesSelectionController', () => {
       const request = { yar: { get: () => state, set: vi.fn() } }
       const h = { view: vi.fn() }
 
-      await speciesSelectionController.handler(request, h)
+      await runAsSignedInUser(() =>
+        speciesSelectionController.handler(request, h)
+      )
 
       expect(h.view).toHaveBeenCalledWith(
         'species-selection/index',

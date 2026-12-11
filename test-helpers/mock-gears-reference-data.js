@@ -1,4 +1,3 @@
-import { config } from '#/config/config.js'
 import { getData } from '#/server/common/data/get-data.js'
 
 const catalogue = getData('gearCatalogue')
@@ -29,12 +28,9 @@ const gears = catalogue.map((gear) => ({
 }))
 
 let previousFetch
-let originalToken
 
 export function mockGearsReferenceData() {
   previousFetch = globalThis.fetch
-  originalToken = config.get('referenceData.token')
-  config.set('referenceData.token', 'test-reference-data-token')
   vi.stubGlobal(
     'fetch',
     vi.fn((url, options) => {
@@ -72,5 +68,4 @@ export function mockGearsReferenceData() {
 
 export function restoreGearsReferenceDataMock() {
   vi.stubGlobal('fetch', previousFetch)
-  config.set('referenceData.token', originalToken)
 }

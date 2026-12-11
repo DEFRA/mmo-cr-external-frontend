@@ -1,5 +1,5 @@
+import { TEST_ACCESS_TOKEN } from '#/test-helpers/authentication.js'
 import { createServer } from '#/server/server.js'
-import { config } from '#/config/config.js'
 
 const featureCollection = {
   type: 'FeatureCollection',
@@ -15,7 +15,6 @@ const featureCollection = {
 
 describe('#mapPortsDataController', () => {
   let server
-  let originalToken
   let fetchMock
 
   beforeAll(async () => {
@@ -28,8 +27,6 @@ describe('#mapPortsDataController', () => {
   })
 
   beforeEach(() => {
-    originalToken = config.get('referenceData.token')
-    config.set('referenceData.token', 'test-reference-data-token')
     fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -43,7 +40,6 @@ describe('#mapPortsDataController', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    config.set('referenceData.token', originalToken)
   })
 
   test('Should proxy map ports GeoJSON without exposing backend auth', async () => {
@@ -60,7 +56,7 @@ describe('#mapPortsDataController', () => {
       /\/api\/v1\/reference-data\/map\/ports$/
     )
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
-      'Bearer test-reference-data-token'
+      `Bearer ${TEST_ACCESS_TOKEN}`
     )
   })
 

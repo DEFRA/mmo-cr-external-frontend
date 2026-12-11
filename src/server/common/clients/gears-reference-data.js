@@ -3,6 +3,7 @@ const DEFAULT_TIMEOUT_MS = 3000
 const DEFAULT_PAGE_LIMIT = 500
 const NOT_MODIFIED_STATUS = 304
 const SERVER_ERROR_STATUS = 500
+const UNAUTHORIZED_STATUS = 401
 const THROWDATAERROR = 'Gears reference data returned an invalid response'
 
 export class GearsReferenceDataError extends Error {
@@ -62,9 +63,15 @@ function validatePage(page, offset, total, version) {
 
 async function requestReferenceData(config, path, etag) {
   const { serviceUrl, token, timeoutMs, fetchFn } = config
-  const bearerToken = typeof token === 'function' ? token() : token
-  if (!serviceUrl || !bearerToken) {
+  const bearerToken = typeof token === 'function' ? await token() : token
+  if (!serviceUrl) {
     throw new GearsReferenceDataError('Gears reference data is not configured')
+  }
+  if (!bearerToken) {
+    throw new GearsReferenceDataError(
+      'Gears reference data requires a signed-in user access token',
+      UNAUTHORIZED_STATUS
+    )
   }
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
@@ -216,11 +223,8 @@ function cachedCollectionOrThrow(error, cached) {
   throw error
 }
 
-async function getGears(
-  filters,
-  { serviceUrl, token, cache, inFlight, request }
-) {
-  if (!serviceUrl || !(typeof token === 'function' ? token() : token)) {
+async function getGears(filters, { serviceUrl, cache, inFlight, request }) {
+  if (!serviceUrl) {
     throw new GearsReferenceDataError('Gears reference data is not configured')
   }
   const query = gearQuery(filters)
@@ -291,7 +295,7 @@ export function createGearsReferenceDataClient({
 
   return {
     getGears: (filters = {}) =>
-      getGears(filters, { serviceUrl, token, cache, inFlight, request }),
+      getGears(filters, { serviceUrl, cache, inFlight, request }),
     getGear: (id, options = {}) =>
       getGear(id, { ...options, itemCache, request })
   }

@@ -1,4 +1,5 @@
 import { config } from '#/config/config.js'
+import { currentAccessToken } from '#/server/common/helpers/auth/request-context.js'
 import { getJourneyState } from './navigation.js'
 import { forEachSequentially } from '#/server/common/helpers/sequential.js'
 import {
@@ -38,7 +39,7 @@ function uniqueAreaCodes(catchDetailsByGearId) {
 async function statisticalAreaIds(catchDetailsByGearId) {
   const areaClient = createMapStatisticalAreasReferenceDataClient({
     serviceUrl: config.get('referenceData.serviceUrl'),
-    token: config.get('referenceData.token'),
+    token: currentAccessToken,
     timeoutMs: config.get('referenceData.timeoutMs')
   })
   const areaIds = {}

@@ -1,6 +1,7 @@
 const DEFAULT_TIMEOUT_MS = 3000
 const NOT_MODIFIED_STATUS = 304
 const SERVER_ERROR_STATUS = 500
+const UNAUTHORIZED_STATUS = 401
 
 export class MapReferenceDataError extends Error {
   constructor(message, statusCode = 503) {
@@ -119,10 +120,16 @@ export function createMapGeoJsonReferenceDataClient({
   let inFlight = null
 
   async function getLayer() {
-    const bearerToken = typeof token === 'function' ? token() : token
-    if (!serviceUrl || !bearerToken) {
+    if (!serviceUrl) {
       throw new MapReferenceDataError(
         `${label} reference data is not configured`
+      )
+    }
+    const bearerToken = typeof token === 'function' ? await token() : token
+    if (!bearerToken) {
+      throw new MapReferenceDataError(
+        `${label} reference data requires a signed-in user access token`,
+        UNAUTHORIZED_STATUS
       )
     }
     if (inFlight) {
