@@ -24,13 +24,12 @@ const COMPLETE_FLASH_KEY = 'forgottenPasswordComplete'
 const MIN_PASSWORD_LENGTH = 8
 const MAX_PASSWORD_LENGTH = 256
 const MAX_CODE_LENGTH = 16
-// Entra External ID requires at least 3 of these 4 character types.
-const MIN_CHARACTER_TYPES = 3
-const CHARACTER_TYPES = [
-  ['lowercase', /[a-z]/],
-  ['uppercase', /[A-Z]/],
-  ['number', /\d/],
-  ['symbol', /[^a-zA-Z\d]/]
+// Checked in order; the first unmet rule is shown. Requiring all three is stricter
+// than Entra External ID's "3 of 4 character types" policy, so Entra accepts them.
+const PASSWORD_RULES = [
+  [/[A-Z]/, 'forgottenPassword.error.password.uppercase'],
+  [/\d/, 'forgottenPassword.error.password.number'],
+  [/[^a-zA-Z\d\s]/, 'forgottenPassword.error.password.specialCharacter']
 ]
 
 // Shown when Entra fails for a reason the user cannot fix by changing their input.
@@ -41,8 +40,14 @@ const stepFailureKeys = {
   submit: 'forgottenPassword.error.saveFailed'
 }
 
+// Entra rejected the password for a policy reason the app does not check itself.
+const PASSWORD_REQUIREMENTS_KEY =
+  'forgottenPassword.error.password.requirements'
+
 const failureMessageKeys = {
   [passwordResetFailure.invalidCode]: 'forgottenPassword.error.code.incorrect',
+  [passwordResetFailure.codeAlreadyUsed]:
+    'forgottenPassword.error.code.alreadyUsed',
   [passwordResetFailure.tooManyCodeAttempts]:
     'forgottenPassword.error.code.tooManyAttempts',
   [passwordResetFailure.expired]: 'forgottenPassword.error.expired',
@@ -50,18 +55,22 @@ const failureMessageKeys = {
     'forgottenPassword.error.password.tooShort',
   [passwordResetFailure.passwordTooLong]:
     'forgottenPassword.error.password.tooLong',
-  [passwordResetFailure.passwordTooWeak]:
-    'forgottenPassword.error.password.tooWeak',
+  [passwordResetFailure.passwordTooWeak]: PASSWORD_REQUIREMENTS_KEY,
   [passwordResetFailure.passwordRecentlyUsed]:
     'forgottenPassword.error.password.recentlyUsed',
-  [passwordResetFailure.passwordBanned]:
-    'forgottenPassword.error.password.banned',
-  [passwordResetFailure.passwordInvalid]:
-    'forgottenPassword.error.password.invalid',
+  [passwordResetFailure.passwordBanned]: PASSWORD_REQUIREMENTS_KEY,
+  [passwordResetFailure.passwordInvalid]: PASSWORD_REQUIREMENTS_KEY,
   [passwordResetFailure.passwordNotSaved]:
     'forgottenPassword.error.password.notSaved',
   [passwordResetFailure.notConfirmed]: 'forgottenPassword.error.notConfirmed'
 }
+
+// Code problems the user can fix on the code page, by retyping or requesting a new code.
+const INLINE_CODE_REASONS = new Set([
+  passwordResetFailure.invalidCode,
+  passwordResetFailure.codeAlreadyUsed,
+  passwordResetFailure.expired
+])
 
 const PASSWORD_REASONS = new Set([
   passwordResetFailure.passwordTooShort,
@@ -250,7 +259,7 @@ export const forgottenPasswordCodeSubmitController = {
       return h.redirect(NEW_PASSWORD_PATH).code(statusCodes.seeOther)
     } catch (error) {
       logFailure(request, error, 'Password reset code was rejected')
-      if (error?.reason === passwordResetFailure.invalidCode) {
+      if (INLINE_CODE_REASONS.has(error?.reason)) {
         return codeView(
           request,
           h,
@@ -289,19 +298,6 @@ export const forgottenPasswordNewPasswordController = {
   }
 }
 
-function missingCharacterTypes(password) {
-  const missing = CHARACTER_TYPES.filter(
-    ([, pattern]) => !pattern.test(password)
-  ).map(([type]) => t(`forgottenPassword.error.password.type.${type}`))
-  if (CHARACTER_TYPES.length - missing.length >= MIN_CHARACTER_TYPES) {
-    return null
-  }
-  const last = missing.pop()
-  return missing.length
-    ? `${missing.join(', ')} ${t('forgottenPassword.error.password.or')} ${last}`
-    : last
-}
-
 function newPasswordProblem(password, confirmPassword) {
   const fieldErrors = {
     ...(!password && {
@@ -320,13 +316,9 @@ function newPasswordProblem(password, confirmPassword) {
   if (password.length > MAX_PASSWORD_LENGTH) {
     return { password: t('forgottenPassword.error.password.tooLong') }
   }
-  const missing = missingCharacterTypes(password)
-  if (missing) {
-    return {
-      password: t('forgottenPassword.error.password.characterTypes', {
-        missing
-      })
-    }
+  const unmetRule = PASSWORD_RULES.find(([pattern]) => !pattern.test(password))
+  if (unmetRule) {
+    return { password: t(unmetRule[1]) }
   }
   if (password !== confirmPassword) {
     return {

@@ -1999,6 +1999,14 @@
       "state": "needs_review"
     }
   },
+  "forgottenPassword.error.code.alreadyUsed": {
+    "comment": "Error when the user enters a reset code again after it has already been accepted.",
+    "en": "This reset code has already been used. Request a new code.",
+    "cy": {
+      "value": "Mae'r cod ailosod hwn eisoes wedi'i ddefnyddio. Gofynnwch am god newydd.",
+      "state": "needs_review"
+    }
+  },
   "forgottenPassword.error.code.empty": {
     "comment": "Validation error when the reset code is empty.",
     "en": "Enter your reset code",
@@ -2009,9 +2017,9 @@
   },
   "forgottenPassword.error.code.incorrect": {
     "comment": "Error when the reset code does not match.",
-    "en": "The reset code you entered is incorrect",
+    "en": "Enter the correct reset code",
     "cy": {
-      "value": "Mae'r cod ailosod a roesoch yn anghywir",
+      "value": "Rhowch y cod ailosod cywir",
       "state": "needs_review"
     }
   },
@@ -2033,9 +2041,9 @@
   },
   "forgottenPassword.error.expired": {
     "comment": "Error when the reset code or reset session has expired.",
-    "en": "Your reset code has expired. Request a new one.",
+    "en": "Your reset code has expired. Request a new code.",
     "cy": {
-      "value": "Mae eich cod ailosod wedi dod i ben. Gofynnwch am un newydd.",
+      "value": "Mae eich cod ailosod wedi dod i ben. Gofynnwch am god newydd.",
       "state": "needs_review"
     }
   },
@@ -2044,22 +2052,6 @@
     "en": "We could not confirm that your new password was saved. Try signing in with your new password. If that does not work, reset your password again.",
     "cy": {
       "value": "Nid oeddem yn gallu cadarnhau bod eich cyfrinair newydd wedi'i gadw. Ceisiwch fewngofnodi gyda'ch cyfrinair newydd. Os nad yw hynny'n gweithio, ailosodwch eich cyfrinair eto.",
-      "state": "needs_review"
-    }
-  },
-  "forgottenPassword.error.password.banned": {
-    "comment": "Error when the new password is on Entra's banned list.",
-    "en": "This password is too common. Choose a different password",
-    "cy": {
-      "value": "Mae'r cyfrinair hwn yn rhy gyffredin. Dewiswch gyfrinair gwahanol",
-      "state": "needs_review"
-    }
-  },
-  "forgottenPassword.error.password.characterTypes": {
-    "comment": "Error when the new password uses fewer than 3 character types. {{missing}} lists the missing types, for example 'capital letters or symbols'.",
-    "en": "Your password must contain at least 3 of these: lowercase letters, capital letters, numbers and symbols. It has no {{missing}}",
-    "cy": {
-      "value": "Rhaid i'ch cyfrinair gynnwys o leiaf 3 o'r rhain: llythrennau bach, llythrennau mawr, rhifau a symbolau. Nid oes ganddo {{missing}}",
       "state": "needs_review"
     }
   },
@@ -2079,14 +2071,6 @@
       "state": "needs_review"
     }
   },
-  "forgottenPassword.error.password.invalid": {
-    "comment": "Error when Entra rejects the new password because it contains characters that are not allowed.",
-    "en": "Your password contains a character that cannot be used. Use only letters, numbers and symbols from a standard keyboard",
-    "cy": {
-      "value": "Mae eich cyfrinair yn cynnwys nod na ellir ei ddefnyddio. Defnyddiwch lythrennau, rhifau a symbolau o fysellfwrdd safonol yn unig",
-      "state": "needs_review"
-    }
-  },
   "forgottenPassword.error.password.mismatch": {
     "comment": "Validation error when the two password fields differ.",
     "en": "Passwords do not match",
@@ -2103,11 +2087,11 @@
       "state": "needs_review"
     }
   },
-  "forgottenPassword.error.password.or": {
-    "comment": "Word joining the last two missing character types, as in 'capital letters or symbols'.",
-    "en": "or",
+  "forgottenPassword.error.password.number": {
+    "comment": "Validation error when the new password has no number.",
+    "en": "Your password must include a number",
     "cy": {
-      "value": "neu",
+      "value": "Rhaid i'ch cyfrinair gynnwys rhif",
       "state": "needs_review"
     }
   },
@@ -2116,6 +2100,22 @@
     "en": "You have used this password recently. Choose a different password",
     "cy": {
       "value": "Rydych wedi defnyddio'r cyfrinair hwn yn ddiweddar. Dewiswch gyfrinair gwahanol",
+      "state": "needs_review"
+    }
+  },
+  "forgottenPassword.error.password.requirements": {
+    "comment": "Error when Entra rejects the new password as not meeting its password policy, for example too weak, too common or containing a character that is not allowed.",
+    "en": "Your password does not meet the password requirements",
+    "cy": {
+      "value": "Nid yw eich cyfrinair yn bodloni'r gofynion cyfrinair",
+      "state": "needs_review"
+    }
+  },
+  "forgottenPassword.error.password.specialCharacter": {
+    "comment": "Validation error when the new password has no special character, such as ! or @.",
+    "en": "Your password must include a special character",
+    "cy": {
+      "value": "Rhaid i'ch cyfrinair gynnwys nod arbennig",
       "state": "needs_review"
     }
   },
@@ -2135,43 +2135,11 @@
       "state": "needs_review"
     }
   },
-  "forgottenPassword.error.password.tooWeak": {
-    "comment": "Error when Entra rejects the new password as not complex enough.",
-    "en": "Your password is not strong enough. Make it longer, or use a mix of lowercase letters, capital letters, numbers and symbols",
+  "forgottenPassword.error.password.uppercase": {
+    "comment": "Validation error when the new password has no uppercase letter.",
+    "en": "Your password must include an uppercase letter",
     "cy": {
-      "value": "Nid yw eich cyfrinair yn ddigon cryf. Gwnewch ef yn hirach, neu defnyddiwch gymysgedd o lythrennau bach, llythrennau mawr, rhifau a symbolau",
-      "state": "needs_review"
-    }
-  },
-  "forgottenPassword.error.password.type.lowercase": {
-    "comment": "Missing character type in the password rule error.",
-    "en": "lowercase letters",
-    "cy": {
-      "value": "llythrennau bach",
-      "state": "needs_review"
-    }
-  },
-  "forgottenPassword.error.password.type.number": {
-    "comment": "Missing character type in the password rule error.",
-    "en": "numbers",
-    "cy": {
-      "value": "rhifau",
-      "state": "needs_review"
-    }
-  },
-  "forgottenPassword.error.password.type.symbol": {
-    "comment": "Missing character type in the password rule error.",
-    "en": "symbols",
-    "cy": {
-      "value": "symbolau",
-      "state": "needs_review"
-    }
-  },
-  "forgottenPassword.error.password.type.uppercase": {
-    "comment": "Missing character type in the password rule error.",
-    "en": "capital letters",
-    "cy": {
-      "value": "llythrennau mawr",
+      "value": "Rhaid i'ch cyfrinair gynnwys priflythyren",
       "state": "needs_review"
     }
   },
