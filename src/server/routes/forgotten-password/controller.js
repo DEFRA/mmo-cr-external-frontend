@@ -40,6 +40,10 @@ const stepFailureKeys = {
   submit: 'forgottenPassword.error.saveFailed'
 }
 
+// Entra rejected the password for a policy reason the app does not check itself.
+const PASSWORD_REQUIREMENTS_KEY =
+  'forgottenPassword.error.password.requirements'
+
 const failureMessageKeys = {
   [passwordResetFailure.invalidCode]: 'forgottenPassword.error.code.incorrect',
   [passwordResetFailure.codeAlreadyUsed]:
@@ -51,14 +55,11 @@ const failureMessageKeys = {
     'forgottenPassword.error.password.tooShort',
   [passwordResetFailure.passwordTooLong]:
     'forgottenPassword.error.password.tooLong',
-  [passwordResetFailure.passwordTooWeak]:
-    'forgottenPassword.error.password.requirements',
+  [passwordResetFailure.passwordTooWeak]: PASSWORD_REQUIREMENTS_KEY,
   [passwordResetFailure.passwordRecentlyUsed]:
     'forgottenPassword.error.password.recentlyUsed',
-  [passwordResetFailure.passwordBanned]:
-    'forgottenPassword.error.password.requirements',
-  [passwordResetFailure.passwordInvalid]:
-    'forgottenPassword.error.password.requirements',
+  [passwordResetFailure.passwordBanned]: PASSWORD_REQUIREMENTS_KEY,
+  [passwordResetFailure.passwordInvalid]: PASSWORD_REQUIREMENTS_KEY,
   [passwordResetFailure.passwordNotSaved]:
     'forgottenPassword.error.password.notSaved',
   [passwordResetFailure.notConfirmed]: 'forgottenPassword.error.notConfirmed'
