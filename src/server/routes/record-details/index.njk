@@ -14,10 +14,24 @@
         <strong class="govuk-tag govuk-tag--grey">{{ status | capitalize }}</strong>
       {% endif %}
 
+      {% set downloadPdfHtml %}
+        {% if not readOnly %}
+          {# Download PDF is intentionally inert in this walkthrough (no PDF generation) #}
+          {{ govukButton({
+            text: t('web.record-details.index.copy.60.1'),
+            classes: "app-heading-with-action__button",
+            type: "button"
+          }) }}
+        {% endif %}
+      {% endset %}
+
       {% if sections or gearGroups %}
-        {{ appCatchRecordSummarySections(sections, gearGroups, trailingSections, readOnly) }}
+        {{ appCatchRecordSummarySections(sections, gearGroups, trailingSections, readOnly, downloadPdfHtml | trim) }}
       {% else %}
-      <h2 class="govuk-heading-l">{{ t('web.record-details.index.copy.20.1') }}</h2>
+      <div class="app-heading-with-action">
+        <h2 class="govuk-heading-l">{{ t('web.record-details.index.copy.20.1') }}</h2>
+        {{ downloadPdfHtml | safe }}
+      </div>
       {{ govukSummaryList({ rows: [
         { key: { text: t('web.record-details.index.copy.22.1') }, value: { text: details.vesselName } },
         { key: { text: t('catchRecord.checkYourAnswers.label.departureDate') }, value: { text: details.departureDate | formatDate("d MMMM yyyy") } },
@@ -50,18 +64,10 @@
       ] }) }}
       {% endif %}
       {% if not readOnly %}
-      <div class="govuk-button-group">
-        {{ govukButton({
-          text: t('web.record-details.index.copy.55.1'),
-          href: "/records/" + recordId + "/edit-reason"
-        }) }}
-        {# Download PDF is intentionally inert in this walkthrough (no PDF generation) #}
-        {{ govukButton({
-          text: t('web.record-details.index.copy.60.1'),
-          classes: "govuk-button--secondary",
-          type: "button"
-        }) }}
-      </div>
+      {{ govukButton({
+        text: t('web.record-details.index.copy.55.1'),
+        href: "/records/" + recordId + "/edit-reason"
+      }) }}
       {% endif %}
     </div>
   </div>

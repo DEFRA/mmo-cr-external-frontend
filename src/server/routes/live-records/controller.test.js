@@ -946,7 +946,7 @@ describe('Live catch records and section persistence', () => {
     expect($(`a[href="/records/${record.id}/edit-reason"]`).text()).toContain(
       'Edit catch record'
     )
-    expect($('a.govuk-button--secondary').attr('href')).toBe(
+    expect($('.app-heading-with-action a.govuk-button').attr('href')).toBe(
       `/records/${record.id}/submissions/1/pdf`
     )
     expect($('.govuk-summary-list__actions')).toHaveLength(0)
@@ -1066,6 +1066,13 @@ describe('Live catch records and section persistence', () => {
     expect(
       $(`a[href="/records/${record.id}/submissions/1/pdf"]`).text()
     ).toContain('Download PDF')
+    expect(
+      $(`a[href="/records/${record.id}/submissions/1/pdf"]`)
+        .closest('.app-heading-with-action')
+        .find('h2')
+        .text()
+        .trim()
+    ).toBe('Trips details')
     expect(record).toEqual(before)
     expect(
       fetchMock.mock.calls.every(([, options]) => options.method === 'GET')
