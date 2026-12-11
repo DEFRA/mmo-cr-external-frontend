@@ -162,6 +162,20 @@ describe('#createVesselsReferenceDataClient', () => {
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 
+  test('Should fail closed when the service URL is not configured', async () => {
+    const fetchFn = vi.fn()
+    const client = createVesselsReferenceDataClient({
+      token: 'test-token',
+      fetchFn
+    })
+
+    await expect(client.getVessels()).rejects.toThrow('not configured')
+    await expect(client.getVessel('vessel-guid')).rejects.toThrow(
+      'not configured'
+    )
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
   test('Should reject malformed mobile vessel items', async () => {
     const client = createVesselsReferenceDataClient({
       serviceUrl: 'http://localhost:3002',

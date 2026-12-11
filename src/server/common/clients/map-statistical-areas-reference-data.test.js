@@ -86,6 +86,20 @@ describe('#createMapStatisticalAreasReferenceDataClient', () => {
     expect(fetchFn).not.toHaveBeenCalled()
   })
 
+  test('Should fail closed when the service URL is not configured', async () => {
+    const fetchFn = vi.fn()
+    const client = createMapStatisticalAreasReferenceDataClient({
+      token: 'test-token',
+      fetchFn
+    })
+
+    await expect(client.getCollection()).rejects.toThrow('not configured')
+    await expect(client.getFeature('area-guid')).rejects.toThrow(
+      'not configured'
+    )
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
   test('Should reject an unexpected 304 response without a cached collection', async () => {
     const client = createMapStatisticalAreasReferenceDataClient({
       serviceUrl: 'http://localhost:3002',

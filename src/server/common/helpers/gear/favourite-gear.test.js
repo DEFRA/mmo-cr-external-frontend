@@ -1,5 +1,7 @@
 import {
   getFavouriteGearIds,
+  getGearCatalogue,
+  getGearItem,
   migrateGearJourneyState
 } from './favourite-gear.js'
 import { config } from '#/config/config.js'
@@ -70,5 +72,14 @@ describe('#gear favourite reference migration', () => {
     } finally {
       config.set('catchRecording.enabled', enabled)
     }
+  })
+})
+
+describe('#gear reference data failures', () => {
+  test('Should report unauthorized when there is no signed-in user token', async () => {
+    const unauthorized = { isBoom: true, output: { statusCode: 401 } }
+
+    await expect(getGearCatalogue()).rejects.toMatchObject(unauthorized)
+    await expect(getGearItem('gear-id')).rejects.toMatchObject(unauthorized)
   })
 })

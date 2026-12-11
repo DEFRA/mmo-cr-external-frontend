@@ -1,6 +1,7 @@
 import {
   findSpeciesOptionByLabel,
   getAvailableSpeciesIds,
+  getSpeciesCatalogue,
   getSpeciesJourneyState,
   getSpeciesOptionsByIds
 } from './species-list.js'
@@ -158,5 +159,14 @@ describe('#getSpeciesJourneyState', () => {
       speciesNotLanded: { 'guid-cod': { weightAboveMinimum: 4 } }
     })
     expect(state).toEqual(migrated)
+  })
+})
+
+describe('#getSpeciesCatalogue', () => {
+  test('Should report unauthorized when there is no signed-in user token', async () => {
+    await expect(getSpeciesCatalogue()).rejects.toMatchObject({
+      isBoom: true,
+      output: { statusCode: 401 }
+    })
   })
 })

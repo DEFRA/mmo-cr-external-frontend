@@ -219,6 +219,18 @@ describe('#createGearsReferenceDataClient', () => {
     expect(fetchFn).not.toHaveBeenCalled()
   })
 
+  test('Should fail closed when the service URL is not configured', async () => {
+    const fetchFn = vi.fn()
+    const client = createGearsReferenceDataClient({
+      token: 'test-token',
+      fetchFn
+    })
+
+    await expect(client.getGears()).rejects.toThrow('not configured')
+    await expect(client.getGear('gear-one')).rejects.toThrow('not configured')
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
   test('Should use the last complete collection after a server error', async () => {
     const fetchFn = vi
       .fn()
