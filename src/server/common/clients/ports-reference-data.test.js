@@ -91,14 +91,17 @@ describe('#createPortsReferenceDataClient', () => {
     const fetchFn = vi.fn().mockResolvedValue(page([firstPort]))
     const client = createPortsReferenceDataClient({
       serviceUrl: 'http://localhost:3002',
-      token: () => token,
+      token: async () => token,
       fetchFn
     })
 
     await client.getPorts()
     token = undefined
 
-    await expect(client.getPorts()).rejects.toThrow('not configured')
+    await expect(client.getPorts()).rejects.toMatchObject({
+      statusCode: 401,
+      message: expect.stringContaining('signed-in user access token')
+    })
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 

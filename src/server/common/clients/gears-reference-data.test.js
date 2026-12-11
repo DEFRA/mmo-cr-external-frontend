@@ -208,8 +208,14 @@ describe('#createGearsReferenceDataClient', () => {
       fetchFn
     })
 
-    await expect(client.getGears()).rejects.toThrow('not configured')
-    await expect(client.getGear('gear-one')).rejects.toThrow('not configured')
+    await expect(client.getGears()).rejects.toMatchObject({
+      statusCode: 401,
+      message: expect.stringContaining('signed-in user access token')
+    })
+    await expect(client.getGear('gear-one')).rejects.toMatchObject({
+      statusCode: 401,
+      message: expect.stringContaining('signed-in user access token')
+    })
     expect(fetchFn).not.toHaveBeenCalled()
   })
 

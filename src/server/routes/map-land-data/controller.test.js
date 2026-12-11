@@ -1,5 +1,5 @@
+import { TEST_ACCESS_TOKEN } from '#/test-helpers/authentication.js'
 import { createServer } from '#/server/server.js'
-import { config } from '#/config/config.js'
 
 const featureCollection = {
   type: 'FeatureCollection',
@@ -16,7 +16,6 @@ const featureCollection = {
 
 describe('#mapLandDataController', () => {
   let server
-  let originalToken
   let fetchMock
 
   beforeAll(async () => {
@@ -29,8 +28,6 @@ describe('#mapLandDataController', () => {
   })
 
   beforeEach(() => {
-    originalToken = config.get('referenceData.token')
-    config.set('referenceData.token', 'test-reference-data-token')
     fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -44,7 +41,6 @@ describe('#mapLandDataController', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    config.set('referenceData.token', originalToken)
   })
 
   test('Should proxy GeoJSON without exposing backend auth and preserve response headers', async () => {
@@ -58,7 +54,7 @@ describe('#mapLandDataController', () => {
     expect(response.headers.etag).toBe('"land-v1"')
     expect(response.result).toEqual(featureCollection)
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
-      'Bearer test-reference-data-token'
+      `Bearer ${TEST_ACCESS_TOKEN}`
     )
   })
 
@@ -75,5 +71,17 @@ describe('#mapLandDataController', () => {
 
     expect(second.statusCode).toBe(304)
     expect(second.headers.etag).toBe('"land-v1"')
+  })
+
+  test("Should sign the user out when the service rejects the user's token", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401 })
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/map-data/land'
+    })
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe('/sign-in')
   })
 })

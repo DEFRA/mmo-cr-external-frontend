@@ -1,5 +1,3 @@
-import { config } from '#/config/config.js'
-
 export const VESSEL_IDS = {
   achilles: '00000000-0000-4000-8000-000000000011',
   seaSpray: '00000000-0000-4000-8000-000000000012'
@@ -24,11 +22,7 @@ const vessels = [
   }
 ]
 
-let originalToken
-
 export function mockVesselsReferenceData() {
-  originalToken = config.get('referenceData.token')
-  config.set('referenceData.token', 'test-reference-data-token')
   const previousFetch = globalThis.fetch
   vi.stubGlobal(
     'fetch',
@@ -66,5 +60,4 @@ export function mockVesselsReferenceData() {
 
 export function restoreVesselsReferenceDataMock() {
   vi.unstubAllGlobals()
-  config.set('referenceData.token', originalToken)
 }

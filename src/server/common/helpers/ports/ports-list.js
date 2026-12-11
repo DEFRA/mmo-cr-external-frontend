@@ -1,6 +1,6 @@
-import Boom from '@hapi/boom'
-
 import { config } from '#/config/config.js'
+import { referenceDataError } from '#/server/common/helpers/reference-data/reference-data-error.js'
+import { currentAccessToken } from '#/server/common/helpers/auth/request-context.js'
 import { createPortsReferenceDataClient } from '#/server/common/clients/ports-reference-data.js'
 import {
   getJourneyState,
@@ -9,7 +9,7 @@ import {
 
 const client = createPortsReferenceDataClient({
   serviceUrl: config.get('referenceData.serviceUrl'),
-  token: () => config.get('referenceData.token'),
+  token: currentAccessToken,
   timeoutMs: config.get('referenceData.timeoutMs')
 })
 
@@ -24,8 +24,9 @@ function slugify(name) {
 export async function getPortCatalogue() {
   try {
     return await client.getPorts()
-  } catch {
-    throw Boom.serverUnavailable(
+  } catch (error) {
+    throw referenceDataError(
+      error,
       'Ports reference data is temporarily unavailable'
     )
   }
@@ -34,8 +35,9 @@ export async function getPortCatalogue() {
 export async function getPortItem(id) {
   try {
     return await client.getPort(id)
-  } catch {
-    throw Boom.serverUnavailable(
+  } catch (error) {
+    throw referenceDataError(
+      error,
       'Ports reference data is temporarily unavailable'
     )
   }

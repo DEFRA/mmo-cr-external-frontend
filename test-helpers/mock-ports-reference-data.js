@@ -1,5 +1,3 @@
-import { config } from '#/config/config.js'
-
 const PORTS = [
   {
     id: '00000000-0000-4000-8000-000000000031',
@@ -20,11 +18,7 @@ const PORTS = [
   }
 ]
 
-let originalToken
-
 export function mockPortsReferenceData() {
-  originalToken = config.get('referenceData.token')
-  config.set('referenceData.token', 'test-reference-data-token')
   const previousFetch = globalThis.fetch
   vi.stubGlobal(
     'fetch',
@@ -60,5 +54,4 @@ export function mockPortsReferenceData() {
 
 export function restorePortsReferenceDataMock() {
   vi.unstubAllGlobals()
-  config.set('referenceData.token', originalToken)
 }

@@ -15,6 +15,7 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { offlineMapSubrectangles } from '#/server/common/data/offline-map-subrectangles.js'
 import { offlineMapPorts } from '#/server/common/data/offline-map-ports.js'
 import { config } from '#/config/config.js'
+import { currentAccessToken } from '#/server/common/helpers/auth/request-context.js'
 import { createMapStatisticalAreasReferenceDataClient } from '#/server/common/clients/map-statistical-areas-reference-data.js'
 import { statisticalAreaContent } from '#/server/common/helpers/journey/statistical-area-content.js'
 import { statisticalAreaCode } from '#/server/common/helpers/journey/catch-record-mapping.js'
@@ -29,7 +30,7 @@ const alternativeStatisticalAreaHref = '#alternativeStatisticalArea'
 const nearbyAreaCount = 9
 const statisticalAreasClient = createMapStatisticalAreasReferenceDataClient({
   serviceUrl: config.get('referenceData.serviceUrl'),
-  token: () => config.get('referenceData.token'),
+  token: currentAccessToken,
   timeoutMs: config.get('referenceData.timeoutMs')
 })
 

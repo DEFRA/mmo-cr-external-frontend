@@ -144,17 +144,21 @@ describe('#createVesselsReferenceDataClient', () => {
     const fetchFn = vi.fn().mockResolvedValue(page([firstVessel]))
     const client = createVesselsReferenceDataClient({
       serviceUrl: 'http://localhost:3002',
-      token: () => token,
+      token: async () => token,
       fetchFn
     })
 
     await client.getVessels()
     token = undefined
 
-    await expect(client.getVessels()).rejects.toThrow('not configured')
-    await expect(client.getVessel(firstVessel.id)).rejects.toThrow(
-      'not configured'
-    )
+    await expect(client.getVessels()).rejects.toMatchObject({
+      statusCode: 401,
+      message: expect.stringContaining('signed-in user access token')
+    })
+    await expect(client.getVessel(firstVessel.id)).rejects.toMatchObject({
+      statusCode: 401,
+      message: expect.stringContaining('signed-in user access token')
+    })
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 

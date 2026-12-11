@@ -79,7 +79,10 @@ describe('#createMapStatisticalAreasReferenceDataClient', () => {
       serviceUrl: 'http://localhost:3002',
       fetchFn
     })
-    await expect(client.getCollection()).rejects.toThrow('not configured')
+    await expect(client.getCollection()).rejects.toMatchObject({
+      statusCode: 401,
+      message: expect.stringContaining('signed-in user access token')
+    })
     expect(fetchFn).not.toHaveBeenCalled()
   })
 

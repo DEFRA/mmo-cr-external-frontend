@@ -1,7 +1,3 @@
-import { config } from '#/config/config.js'
-
-let originalToken
-
 export const SPECIES_IDS = {
   cod: '00000000-0000-4000-8000-000000000041',
   haddock: '00000000-0000-4000-8000-000000000042',
@@ -37,9 +33,6 @@ export const SPECIES_ITEMS = [
 ]
 
 export function mockSpeciesReferenceData() {
-  originalToken = config.get('referenceData.token')
-  config.set('referenceData.token', 'test-reference-data-token')
-
   const fetchMock = vi.fn().mockResolvedValue({
     ok: true,
     status: 200,
@@ -59,5 +52,4 @@ export function mockSpeciesReferenceData() {
 
 export function restoreSpeciesReferenceDataMock() {
   vi.unstubAllGlobals()
-  config.set('referenceData.token', originalToken)
 }

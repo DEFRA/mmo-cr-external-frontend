@@ -77,7 +77,10 @@ describe('#createMapLandReferenceDataClient', () => {
       fetchFn
     })
 
-    await expect(client.getLand()).rejects.toThrow('not configured')
+    await expect(client.getLand()).rejects.toMatchObject({
+      statusCode: 401,
+      message: expect.stringContaining('signed-in user access token')
+    })
     expect(fetchFn).not.toHaveBeenCalled()
   })
 

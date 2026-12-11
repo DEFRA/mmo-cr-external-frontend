@@ -8,6 +8,7 @@ import {
 } from '#/test-helpers/mock-species-reference-data.js'
 import { mockPortsReferenceData } from '#/test-helpers/mock-ports-reference-data.js'
 import { statisticalAreaController } from './controller.js'
+import { runAsSignedInUser } from '#/test-helpers/authentication.js'
 import { statisticalAreaOtherController } from '../statistical-area-other/controller.js'
 import { getData } from '#/server/common/data/get-data.js'
 
@@ -79,7 +80,7 @@ describe('#statisticalAreaController', () => {
       })
     })
 
-    await statisticalAreaController.handler(request, h)
+    await runAsSignedInUser(() => statisticalAreaController.handler(request, h))
 
     expect(h.view).toHaveBeenCalledWith(
       'statistical-area/index',

@@ -1,6 +1,5 @@
-import Boom from '@hapi/boom'
-
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { referenceDataError } from '#/server/common/helpers/reference-data/reference-data-error.js'
 
 const CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400'
 
@@ -25,8 +24,8 @@ export function createGeoJsonProxyController({
       let result
       try {
         result = await loadLayer()
-      } catch {
-        throw Boom.serverUnavailable(unavailableMessage)
+      } catch (error) {
+        throw referenceDataError(error, unavailableMessage)
       }
 
       if (matchesIfNoneMatch(result.etag, request.headers['if-none-match'])) {

@@ -3,7 +3,7 @@ const DEFAULT_TIMEOUT_MS = 3000
 const INVALID_RESPONSE_MESSAGE =
   'Species reference data returned an invalid response'
 const SERVER_ERROR_STATUS = 500
-const SERVICE_UNAVAILABLE_STATUS = 503
+const UNAUTHORIZED_STATUS = 401
 const NOT_MODIFIED_STATUS = 304
 
 export class SpeciesReferenceDataError extends Error {
@@ -199,11 +199,11 @@ export function createSpeciesReferenceDataClient({
         'Species reference data is not configured'
       )
     }
-    const bearerToken = typeof token === 'function' ? token() : token
+    const bearerToken = typeof token === 'function' ? await token() : token
     if (!bearerToken) {
       throw new SpeciesReferenceDataError(
-        'Species reference data authentication is not configured',
-        SERVICE_UNAVAILABLE_STATUS
+        'Species reference data requires a signed-in user access token',
+        UNAUTHORIZED_STATUS
       )
     }
 

@@ -1,6 +1,8 @@
 import Boom from '@hapi/boom'
 
 import { config } from '#/config/config.js'
+import { referenceDataError } from '#/server/common/helpers/reference-data/reference-data-error.js'
+import { currentAccessToken } from '#/server/common/helpers/auth/request-context.js'
 import { createGearsReferenceDataClient } from '#/server/common/clients/gears-reference-data.js'
 import { getData } from '#/server/common/data/get-data.js'
 import {
@@ -12,7 +14,7 @@ import { localizeMeasurementText } from './measurement-text.js'
 
 const client = createGearsReferenceDataClient({
   serviceUrl: config.get('referenceData.serviceUrl'),
-  token: () => config.get('referenceData.token'),
+  token: currentAccessToken,
   timeoutMs: config.get('referenceData.timeoutMs')
 })
 const legacyGearCatalogue = getData('gearCatalogue')
@@ -93,8 +95,9 @@ export async function getGearCatalogue(filters = {}) {
         ? [...items, legacyPotsOption]
         : items
     return catalogue.map(withMeasurementMessages)
-  } catch {
-    throw Boom.serverUnavailable(
+  } catch (error) {
+    throw referenceDataError(
+      error,
       'Gear reference data is temporarily unavailable'
     )
   }
@@ -103,8 +106,9 @@ export async function getGearCatalogue(filters = {}) {
 export async function getGearItem(id, options) {
   try {
     return await client.getGear(id, options)
-  } catch {
-    throw Boom.serverUnavailable(
+  } catch (error) {
+    throw referenceDataError(
+      error,
       'Gear reference data is temporarily unavailable'
     )
   }
