@@ -11,7 +11,7 @@
         <form method="post" novalidate>
           <h1 class="govuk-heading-xl">{{ heading }}</h1>
           <p class="govuk-body">{{ t('web.add-gear.index.copy.14.1') }}</p>
-          {% for measurement in pendingOption.measurements %}
+          {% for measurement in pendingMeasurements %}
             {{ govukInput({
               id: measurement.id,
               name: measurement.id,

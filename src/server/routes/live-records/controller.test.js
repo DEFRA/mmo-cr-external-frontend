@@ -48,6 +48,15 @@ vi.mock(
         label: 'Recreational gear',
         name: 'Recreational gear',
         measurements: []
+      },
+      {
+        id: 'gear-3',
+        label: 'Fixed gear',
+        name: 'Fixed gear',
+        measurements: [
+          { id: 'measurement-2', label: 'Mesh size', fixed: true },
+          { id: 'measurement-3', label: 'Times shot' }
+        ]
       }
     ],
     getGearItem: async () => ({
@@ -1772,8 +1781,7 @@ describe('Live catch records and section persistence', () => {
         { port: 'Test port' },
         '/gear-selection'
       )
-      await post('/add-gear', { gear: 'Test gear' }, '/add-gear')
-      await post('/add-gear', { 'measurement-1': '12' }, '/gear-selection')
+      await post('/add-gear', { gear: 'Test gear' }, '/gear-selection')
       await post(
         '/gear-selection',
         { gearIds: 'gear-1', 'gear-1-measurement-1': '12' },
@@ -2495,30 +2503,21 @@ describe('Live catch records and section persistence', () => {
     expect(load(search.result)('.govuk-caption-l').text()).toBe(
       record.catchRecordReference
     )
-    expect(
-      (await call('POST', '/add-gear', { gear: 'Test gear' })).statusCode
-    ).toBe(303)
-    const invalid = await call('POST', '/add-gear?step=measurements', {
-      'measurement-1': '-1'
-    })
-    expect(invalid.statusCode).toBe(400)
-    expect(getJourneyState(invalid.request).journeyGearIds).toBeUndefined()
-    const added = await call('POST', '/add-gear?step=measurements', {
-      'measurement-1': '12'
-    })
+    const added = await call('POST', '/add-gear', { gear: 'Test gear' })
     expect(added.statusCode).toBe(303)
+    expect(added.headers.location).toBe('/gear-selection')
     expect(getJourneyState(added.request)).toMatchObject({
       ...preferences,
       favouriteGearIds: ['gear-1'],
       favouriteGearMeasurements: {},
       journeyGearIds: ['gear-1'],
-      gearMeasurementDetails: { 'gear-1': { 'measurement-1': 12 } }
+      gearMeasurementDetails: {}
     })
     const choices = await call('GET', '/gear-selection')
     expect(load(choices.result)('input[value="gear-1"]')).toHaveLength(1)
     expect(
       load(choices.result)('input[name="gear-1-measurement-1"]').val()
-    ).toBe('12')
+    ).toBeUndefined()
     const badGear = await call('POST', '/gear-selection', {
       gearIds: 'gear-1',
       'gear-1-measurement-1': '-1'
@@ -2647,8 +2646,9 @@ describe('Live catch records and section persistence', () => {
     expect(
       (await call('POST', '/add-gear', { gear: 'Test gear' })).statusCode
     ).toBe(303)
-    const saved = await call('POST', '/add-gear?step=measurements', {
-      'measurement-1': '12'
+    const saved = await call('POST', '/gear-selection', {
+      gearIds: 'gear-1',
+      'gear-1-measurement-1': '12'
     })
     expect(saved.statusCode).toBe(303)
     expect(getJourneyState(saved.request)).toMatchObject({
@@ -2656,14 +2656,6 @@ describe('Live catch records and section persistence', () => {
       favouriteGearMeasurements: { 'gear-1': { 'measurement-1': 5 } },
       favouriteGearIds: ['gear-1']
     })
-    expect(
-      (
-        await call('POST', '/gear-selection', {
-          gearIds: 'gear-1',
-          'gear-1-measurement-1': '12'
-        })
-      ).statusCode
-    ).toBe(303)
     const species = await call(
       'POST',
       '/add-species?gearId=gear-1&return=/check-answers',
@@ -2684,11 +2676,15 @@ describe('Live catch records and section persistence', () => {
 
   test('Should not convert pending trip gear measurements into favourite defaults via an account form', async () => {
     await seed({ ...recordJourney(record), selectedGearIds: [] })
-    await call('POST', '/add-gear', { gear: 'Test gear' })
+    const pending = await call('POST', '/add-gear', { gear: 'Fixed gear' })
+    expect(pending.headers.location).toBe('/add-gear?step=measurements')
+    const measurementStep = await call('GET', '/add-gear?step=measurements')
+    expect(load(measurementStep.result)('#measurement-2')).toHaveLength(1)
+    expect(load(measurementStep.result)('#measurement-3')).toHaveLength(0)
     const wrongContext = await call(
       'POST',
       '/add-gear?return=/account&step=measurements',
-      { 'measurement-1': '12' }
+      { 'measurement-2': '50' }
     )
     expect(wrongContext.statusCode).toBe(400)
     expect(getJourneyState(wrongContext.request).favouriteGearIds).toEqual([])
@@ -2696,11 +2692,17 @@ describe('Live catch records and section persistence', () => {
       getJourneyState(wrongContext.request).favouriteGearMeasurements
     ).toEqual({})
     const trip = await call('POST', '/add-gear?step=measurements', {
-      'measurement-1': '12'
+      'measurement-2': '50'
     })
     expect(trip.statusCode).toBe(303)
-    expect(getJourneyState(trip.request).journeyGearIds).toEqual(['gear-1'])
-    expect(getJourneyState(trip.request).favouriteGearIds).toEqual(['gear-1'])
+    expect(getJourneyState(trip.request)).toMatchObject({
+      journeyGearIds: ['gear-3'],
+      favouriteGearIds: ['gear-3'],
+      favouriteGearMeasurements: { 'gear-3': { 'measurement-2': 50 } }
+    })
+    const choices = await call('GET', '/gear-selection')
+    expect(load(choices.result)('#gear-3-measurement-2')).toHaveLength(0)
+    expect(load(choices.result)('#gear-3-measurement-3')).toHaveLength(1)
   })
 
   test('Should ask the measurements on the trip for gear added to favourites without them', async () => {

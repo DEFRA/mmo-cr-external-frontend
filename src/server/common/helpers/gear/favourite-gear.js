@@ -34,7 +34,22 @@ function meshSizeFirst(measurements) {
   ]
 }
 
-function withMeasurementMessages(gear) {
+// The mobile view does not say which characteristics are fixed, so it is read
+// from the canonical view's applicableCharacteristics.
+function fixedMeasurementIdsByGearId(canonicalGears) {
+  return new Map(
+    canonicalGears.map((gear) => [
+      gear.id,
+      new Set(
+        (gear.applicableCharacteristics || [])
+          .filter((entry) => entry.fixed === true)
+          .map((entry) => entry.characteristicId)
+      )
+    ])
+  )
+}
+
+function withMeasurementMessages(gear, fixedMeasurementIds) {
   const legacy = legacyGearCatalogue.find((option) => option.id === gear.id)
   return {
     ...gear,
@@ -45,6 +60,7 @@ function withMeasurementMessages(gear) {
       const label = localizeMeasurementText(measurement.label)
       return {
         ...measurement,
+        fixed: Boolean(fixedMeasurementIds?.has(measurement.id)),
         label,
         emptyMessage: legacyMeasurement?.emptyMessage
           ? localizeMeasurementText(legacyMeasurement.emptyMessage)
@@ -85,7 +101,11 @@ function migratedGearId(id, catalogue) {
 
 export async function getGearCatalogue(filters = {}) {
   try {
-    const { items } = await client.getGears(filters)
+    const [{ items }, canonical] = await Promise.all([
+      client.getGears(filters),
+      client.getGears({ view: 'canonical' })
+    ])
+    const fixedIdsByGearId = fixedMeasurementIdsByGearId(canonical.items)
     const catalogue =
       !config.get('catchRecording.enabled') &&
       legacyPotsOption &&
@@ -94,7 +114,9 @@ export async function getGearCatalogue(filters = {}) {
       )
         ? [...items, legacyPotsOption]
         : items
-    return catalogue.map(withMeasurementMessages)
+    return catalogue.map((gear) =>
+      withMeasurementMessages(gear, fixedIdsByGearId.get(gear.id))
+    )
   } catch (error) {
     throw referenceDataError(
       error,
@@ -146,12 +168,35 @@ export function getFavouriteGearMeasurements(journeyState) {
   return journeyState?.favouriteGearMeasurements || {}
 }
 
+function hasMeasurementValue(values, id) {
+  return values?.[id] !== undefined && values[id] !== null && values[id] !== ''
+}
+
+// Fixed measurements stay the same for a gear, so they are captured once when
+// it is added to favourites.
+export function fixedGearMeasurements(option) {
+  return (option?.measurements || []).filter(({ fixed }) => fixed)
+}
+
+// Non-fixed measurements change every trip. A fixed measurement is also asked
+// on the trip when its favourite value has not been saved yet.
+export function tripGearMeasurements(option, favouriteValues) {
+  return (option?.measurements || []).filter(
+    ({ id, fixed }) => !fixed || !hasMeasurementValue(favouriteValues, id)
+  )
+}
+
+export function pickFixedMeasurementValues(option, values) {
+  return Object.fromEntries(
+    fixedGearMeasurements(option)
+      .filter(({ id }) => hasMeasurementValue(values, id))
+      .map(({ id }) => [id, values[id]])
+  )
+}
+
 export function formatGearMeasurements(option, values) {
   return (option?.measurements || [])
-    .filter(
-      ({ id }) =>
-        values?.[id] !== undefined && values[id] !== null && values[id] !== ''
-    )
+    .filter(({ id }) => hasMeasurementValue(values, id))
     .map(({ id, label }) =>
       t('catchRecord.gear.measurement.summary', { label, value: values[id] })
     )

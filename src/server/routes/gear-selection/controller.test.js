@@ -11,6 +11,7 @@ import {
   restoreGearsReferenceDataMock
 } from '#/test-helpers/mock-gears-reference-data.js'
 import { seedFavouriteGears } from '#/test-helpers/seed-favourite-gears.js'
+import { getJourneyState } from '#/server/common/helpers/journey/navigation.js'
 
 beforeEach(() => {
   mockPortsReferenceData()
@@ -698,5 +699,114 @@ describe('#gearSelectionSubmitController', () => {
 
     expect(statusCode).toBe(303)
     expect(headers.location).toBe('/statistical-area?gearId=dredge')
+  })
+})
+
+describe('#gearSelectionSubmitController with fixed measurements', () => {
+  let server
+  const stateRoute = '/__test/journey-state'
+
+  beforeAll(async () => {
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: stateRoute,
+      handler: (request) => getJourneyState(request)
+    })
+    await server.initialize()
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+  })
+
+  beforeEach(() => {
+    restoreGearsReferenceDataMock()
+    mockGearsReferenceData({ fixedMeasurementIds: ['numberOfDredges'] })
+  })
+
+  const nextCookie = (response, cookie) =>
+    response.headers['set-cookie']?.[0].split(';')[0] || cookie
+
+  async function journeyState(cookie) {
+    const response = await server.inject({
+      method: 'GET',
+      url: stateRoute,
+      headers: { cookie }
+    })
+    return JSON.parse(response.payload)
+  }
+
+  test('Should ask a fixed measurement on the trip when the favourite has no saved value and save it to the favourite', async () => {
+    let cookie = await seedFavouriteGears(server)
+    const page = await server.inject({
+      method: 'GET',
+      url: '/gear-selection',
+      headers: { cookie }
+    })
+    expect(load(page.result)('#dredge-numberOfDredges')).toHaveLength(1)
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/gear-selection',
+      headers: { cookie },
+      payload: {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
+      }
+    })
+    expect(response.statusCode).toBe(statusCodes.seeOther)
+    cookie = nextCookie(response, cookie)
+
+    const state = await journeyState(cookie)
+    expect(state.favouriteGearMeasurements.dredge).toEqual({
+      numberOfDredges: 2
+    })
+    expect(state.gearMeasurementDetails.dredge).toEqual({
+      numberOfDredges: 2,
+      numberOfTimesShot: 3
+    })
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: '/gear-selection',
+      headers: { cookie }
+    })
+    const $ = load(result)
+    expect($('#dredge-numberOfDredges')).toHaveLength(0)
+    expect($('#dredge-numberOfTimesShot').attr('value')).toBe('3')
+  })
+
+  test('Should submit the saved favourite fixed value with the per-trip values', async () => {
+    let cookie = await seedFavouriteGears(server)
+    const first = await server.inject({
+      method: 'POST',
+      url: '/gear-selection',
+      headers: { cookie },
+      payload: { gearIds: 'dredge', 'dredge-numberOfDredges': '2' }
+    })
+    cookie = nextCookie(first, cookie)
+
+    const second = await server.inject({
+      method: 'POST',
+      url: '/gear-selection',
+      headers: { cookie },
+      payload: {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '9',
+        'dredge-numberOfTimesShot': '4'
+      }
+    })
+    expect(second.statusCode).toBe(statusCodes.seeOther)
+
+    const state = await journeyState(nextCookie(second, cookie))
+    expect(state.favouriteGearMeasurements.dredge).toEqual({
+      numberOfDredges: 2
+    })
+    expect(state.gearMeasurementDetails.dredge).toEqual({
+      numberOfDredges: 2,
+      numberOfTimesShot: 4
+    })
   })
 })

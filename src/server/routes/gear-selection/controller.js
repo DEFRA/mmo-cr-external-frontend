@@ -16,7 +16,9 @@ import {
   getFavouriteGearMeasurements,
   getFavouriteGearOptions,
   getGearCatalogue,
-  migrateGearJourneyState
+  migrateGearJourneyState,
+  pickFixedMeasurementValues,
+  tripGearMeasurements
 } from '#/server/common/helpers/gear/favourite-gear.js'
 import {
   isBlankMeasurement,
@@ -31,25 +33,36 @@ const titleText = () => t('common.errorSummary.title')
 // Pots keeps its own dedicated potsHauled/potsInWater fields (wired into
 // check-answers/records elsewhere) - every other gear type with a catalogue
 // `measurements` config gets the same conditionally-revealed-input pattern,
-// generalised here instead of hardcoded to a single gear id.
-function measurableOptionsOf(gearId, catalogue) {
+// generalised here instead of hardcoded to a single gear id. Fixed measurements
+// come from the favourite, so only those without a saved value are asked here.
+function measurableOptionsOf(gearId, catalogue, favouriteMeasurements = {}) {
   if (gearId === 'pots') {
     return []
   }
 
-  return catalogue.find((gear) => gear.id === gearId)?.measurements || []
+  return tripGearMeasurements(
+    catalogue.find((gear) => gear.id === gearId),
+    favouriteMeasurements[gearId]
+  )
 }
 
 function measurementFieldName(gearId, measurementId) {
   return `${gearId}-${measurementId}`
 }
 
-function gearMeasurementItems(gearId, values, catalogue) {
-  return measurableOptionsOf(gearId, catalogue).map((measurement) => ({
-    id: measurementFieldName(gearId, measurement.id),
-    label: measurement.label,
-    value: values[measurement.id]
-  }))
+function gearMeasurementItems(
+  gearId,
+  values,
+  catalogue,
+  favouriteMeasurements
+) {
+  return measurableOptionsOf(gearId, catalogue, favouriteMeasurements).map(
+    (measurement) => ({
+      id: measurementFieldName(gearId, measurement.id),
+      label: measurement.label,
+      value: values[measurement.id]
+    })
+  )
 }
 
 function gearCheckboxItems(
@@ -77,7 +90,8 @@ function gearCheckboxItems(
       measurements: gearMeasurementItems(
         option.id,
         details[option.id] || {},
-        catalogue
+        catalogue,
+        favouriteGearMeasurements
       )
     }
   })
@@ -183,13 +197,22 @@ function renderWithErrors(
     .takeover()
 }
 
-function validateGearMeasurements(gearIds, payload, catalogue) {
+function validateGearMeasurements(
+  gearIds,
+  payload,
+  catalogue,
+  favouriteMeasurements
+) {
   const errorList = []
   const fieldErrors = {}
   const measurementDetailsByGearId = {}
 
   for (const gearId of gearIds) {
-    const measurements = measurableOptionsOf(gearId, catalogue)
+    const measurements = measurableOptionsOf(
+      gearId,
+      catalogue,
+      favouriteMeasurements
+    )
 
     if (!measurements.length) {
       continue
@@ -221,11 +244,20 @@ function validateGearMeasurements(gearIds, payload, catalogue) {
   return { errorList, fieldErrors, measurementDetailsByGearId }
 }
 
-function rawGearMeasurementDetails(gearIds, payload, catalogue) {
+function rawGearMeasurementDetails(
+  gearIds,
+  payload,
+  catalogue,
+  favouriteMeasurements
+) {
   const details = {}
 
   for (const gearId of gearIds) {
-    const measurements = measurableOptionsOf(gearId, catalogue)
+    const measurements = measurableOptionsOf(
+      gearId,
+      catalogue,
+      favouriteMeasurements
+    )
 
     if (!measurements.length) {
       continue
@@ -261,8 +293,18 @@ function validatePots(payload, catalogue) {
   return { errorList, fieldErrors, potsValues }
 }
 
-function validateSelectedGearDetails(gearIds, payload, catalogue) {
-  const result = validateGearMeasurements(gearIds, payload, catalogue)
+function validateSelectedGearDetails(
+  gearIds,
+  payload,
+  catalogue,
+  favouriteMeasurements
+) {
+  const result = validateGearMeasurements(
+    gearIds,
+    payload,
+    catalogue,
+    favouriteMeasurements
+  )
   if (!gearIds.includes('pots')) {
     return result
   }
@@ -270,6 +312,36 @@ function validateSelectedGearDetails(gearIds, payload, catalogue) {
   result.errorList.unshift(...pots.errorList)
   result.fieldErrors = { ...pots.fieldErrors, ...result.fieldErrors }
   return { ...result, potsValues: pots.potsValues }
+}
+
+// Fixed values entered here are saved back to the favourite. Each gear's trip
+// details also take its favourite fixed values so they are submitted with the trip.
+function selectedGearMeasurements(gearIds, catalogue, currentState, details) {
+  const favouriteGearMeasurements = {
+    ...getFavouriteGearMeasurements(currentState)
+  }
+  const gearMeasurementDetails = { ...currentState.gearMeasurementDetails }
+
+  for (const gearId of gearIds) {
+    const option = catalogue.find((gear) => gear.id === gearId)
+    const entered = details.measurementDetailsByGearId[gearId]
+    const enteredFixed = pickFixedMeasurementValues(option, entered)
+    if (Object.keys(enteredFixed).length) {
+      favouriteGearMeasurements[gearId] = {
+        ...favouriteGearMeasurements[gearId],
+        ...enteredFixed
+      }
+    }
+    const fixedValues = pickFixedMeasurementValues(
+      option,
+      favouriteGearMeasurements[gearId]
+    )
+    if (entered || Object.keys(fixedValues).length) {
+      gearMeasurementDetails[gearId] = { ...entered, ...fixedValues }
+    }
+  }
+
+  return { favouriteGearMeasurements, gearMeasurementDetails }
 }
 
 function saveSelectedGears(request, gearIds, catalogue, currentState, details) {
@@ -289,10 +361,7 @@ function saveSelectedGears(request, gearIds, catalogue, currentState, details) {
     ),
     catchDetailsByGearId: catchDetailsForSelectedGears(request, gearIds),
     potsDetails: details.potsValues ?? currentState.potsDetails,
-    gearMeasurementDetails: {
-      ...currentState.gearMeasurementDetails,
-      ...details.measurementDetailsByGearId
-    }
+    ...selectedGearMeasurements(gearIds, catalogue, currentState, details)
   })
 }
 
@@ -358,11 +427,13 @@ export const gearSelectionSubmitController = {
       })
     }
     const potsSelected = gearIds.includes('pots')
+    const favouriteMeasurements = getFavouriteGearMeasurements(currentState)
 
     const details = validateSelectedGearDetails(
       gearIds,
       request.payload,
-      catalogue
+      catalogue,
+      favouriteMeasurements
     )
     const { errorList, fieldErrors } = details
 
@@ -375,7 +446,8 @@ export const gearSelectionSubmitController = {
         measurementDetailsByGearId: rawGearMeasurementDetails(
           gearIds,
           request.payload,
-          catalogue
+          catalogue,
+          favouriteMeasurements
         )
       })
     }

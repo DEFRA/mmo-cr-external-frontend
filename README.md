@@ -205,7 +205,12 @@ other failures make reference-data-backed pages return `503`.
 Gear selection and favourite gear lookup use the active Reference Data Service catalogue through
 `GET /api/v1/reference-data/gears`; selected records are validated through
 `GET /api/v1/reference-data/gears/{id}`. The service supplies mobile measurement definitions and
-required/variable measurement IDs. The committed local gear seed has three active items, so the
+required/variable measurement IDs. The mobile view does not expose each characteristic's `fixed`
+flag, so the frontend also reads the canonical collection (`?view=canonical`, cached with ETags)
+and marks a measurement as fixed when its `applicableCharacteristics[].fixed` is `true`. Fixed
+measurements (for example mesh size) are asked once when the gear is added to favourites;
+non-fixed measurements (for example the number of times the gear was shot) are asked each time
+the gear is selected for a trip. The committed local gear seed has three active items, so the
 available types differ from the former 12-item frontend walkthrough catalogue. The existing Pots
 fields remain a frontend compatibility option unless Pots is included in the active API dataset.
 The synthetic compatibility option is not offered when live catch recording is enabled;
@@ -545,14 +550,14 @@ source of vessel authorization. No backend changes are required.
 `vesselFavourites` is only a vessel-keyed frontend cache refreshed from backend
 GETs, not the durable source of truth.
 
-Gear measurement defaults are still session-only because the existing backend
+Fixed gear measurements are still session-only because the existing backend
 favourite-gear API stores IDs only. They are scoped to the vessel and cleared on
 sign-out/session expiry; they are not copied when switching vessels.
-Within that session, the journey prefills each missing measurement from the
-selected vessel's favourite defaults, including when a gear already has an empty
-measurement entry. Explicit trip values (including zero or a cleared input) take
-priority. Submitting the selection saves the displayed values as catch answers
-without changing the favourite defaults.
+Gear selection asks only the non-fixed measurements of a ticked gear, plus any
+fixed measurement whose favourite value has not been saved yet (for example in a
+new session). A fixed value entered there is saved back to the favourite.
+Submitting the selection stores the favourite's fixed values alongside the
+non-fixed trip values, so both are sent as the gear's characteristics.
 
 Reference Data still supplies port, gear and species catalogues and validates
 user selections. Ports are saved by stable reference ID, projected to codes for
@@ -572,7 +577,8 @@ Already-selected trip items stay visible on selection pages after favourite
 removal. Selecting a trip port does not implicitly add a favourite.
 Adding gear or species while an active catch record is open also does not change
 favourites. These additions are offered only within that record's journey;
-gear measurements are saved as trip answers, not favourite defaults. Starting
+gear added this way asks only its fixed measurements, which are saved with the
+favourite; its non-fixed measurements are saved as trip answers. Starting
 or resuming another record discards these journey-only choices. Account
 Add/Remove actions continue to manage favourites explicitly.
 

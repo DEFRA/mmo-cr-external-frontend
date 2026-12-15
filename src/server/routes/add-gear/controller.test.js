@@ -380,3 +380,92 @@ describe('#addGearSubmitController', () => {
     expect(addResponse.headers.location).toBe('/account')
   })
 })
+
+describe('#addGearSubmitController with fixed measurements', () => {
+  let server
+
+  beforeAll(async () => {
+    server = await createServer()
+    await server.initialize()
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+  })
+
+  beforeEach(() => {
+    restoreGearsReferenceDataMock()
+    mockGearsReferenceData({ fixedMeasurementIds: ['numberOfDredges'] })
+  })
+
+  async function startAddingDredge() {
+    const addResponse = await server.inject({
+      method: 'POST',
+      url: '/add-gear?return=/account',
+      payload: { gear: 'Dredge' },
+      headers: { cookie: await cookieWithoutFavourite(server, 'dredge') }
+    })
+    return { addResponse, cookie: nextCookie(addResponse) }
+  }
+
+  test('Should ask only the fixed measurements when adding gear to favourites', async () => {
+    const { addResponse, cookie } = await startAddingDredge()
+
+    expect(addResponse.statusCode).toBe(303)
+    expect(addResponse.headers.location).toBe(
+      '/add-gear?return=%2Faccount&step=measurements'
+    )
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: addResponse.headers.location,
+      headers: { cookie }
+    })
+    const $ = load(result)
+
+    expect($('h1').text()).toContain('Enter the measurements for dredge')
+    expect($('#numberOfDredges')).toHaveLength(1)
+    expect($('#numberOfTimesShot')).toHaveLength(0)
+  })
+
+  test('Should require the fixed measurement before saving the favourite', async () => {
+    const { addResponse, cookie } = await startAddingDredge()
+
+    const { statusCode, result } = await server.inject({
+      method: 'POST',
+      url: addResponse.headers.location,
+      payload: { numberOfDredges: '' },
+      headers: { cookie }
+    })
+
+    expect(statusCode).toBe(statusCodes.badRequest)
+    expect(load(result)('.govuk-error-summary').text()).toContain(
+      'Enter the number of dredges'
+    )
+  })
+
+  test('Should save the fixed measurement with the favourite and ask only per-trip measurements on the trip', async () => {
+    const { addResponse, cookie } = await startAddingDredge()
+    const saveResponse = await server.inject({
+      method: 'POST',
+      url: addResponse.headers.location,
+      payload: { numberOfDredges: '2' },
+      headers: { cookie }
+    })
+
+    expect(saveResponse.statusCode).toBe(303)
+    expect(saveResponse.headers.location).toBe('/account')
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: '/gear-selection',
+      headers: { cookie: nextCookie(saveResponse, cookie) }
+    })
+    const $ = load(result)
+
+    expect($('input[value="dredge"]')).toHaveLength(1)
+    expect($('body').text()).toContain('Number of dredges: 2')
+    expect($('#dredge-numberOfDredges')).toHaveLength(0)
+    expect($('#dredge-numberOfTimesShot')).toHaveLength(1)
+  })
+})
