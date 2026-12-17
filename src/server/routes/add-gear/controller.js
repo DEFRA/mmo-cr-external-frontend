@@ -13,16 +13,19 @@ import {
 import {
   findGearOptionByLabel,
   getFavouriteGearIds,
+  getFavouriteGearMeasurements,
   getGearCatalogue,
   getGearOptionById,
-  getGearItem
+  getGearItem,
+  missingFixedMeasurements
 } from '#/server/common/helpers/gear/favourite-gear.js'
 import { validateMeasurement } from '#/server/common/helpers/gear/measurement-validation.js'
 import { getData } from '#/server/common/data/get-data.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import {
   loadFavouriteGears,
-  addFavouriteGear
+  addFavouriteGear,
+  saveFavouriteGearMeasurements
 } from '#/server/common/helpers/journey/session-favourites.js'
 import { liveCatchRecords } from '#/server/common/helpers/journey/catch-record-service.js'
 
@@ -67,12 +70,21 @@ function vesselGearCatalogue(request) {
   })
 }
 
-// Measurements are only asked when gear is used on a trip, never when it is saved as a
-// favourite, so only a trip can have gear waiting on its measurements.
+// Only fixed measurements are asked when gear is added to favourites; per-trip
+// measurements are asked each time the gear is selected for a trip.
+function favouriteMeasurementsOf(option, journeyState) {
+  return missingFixedMeasurements(
+    option,
+    getFavouriteGearMeasurements(journeyState)[option.id]
+  )
+}
+
 function pendingGearOption(request, journeyState, catalogue) {
-  const pendingId =
-    isCatchRecordJourney(request) && pendingGearId(request, journeyState)
-  return pendingId ? getGearOptionById(pendingId, catalogue) : undefined
+  const pendingId = pendingGearId(request, journeyState)
+  const option = pendingId && getGearOptionById(pendingId, catalogue)
+  return option && favouriteMeasurementsOf(option, journeyState).length
+    ? option
+    : undefined
 }
 
 function existingGearIds(request, journeyState, catalogue) {
@@ -117,6 +129,9 @@ function viewContext(request, catalogue, overrides = {}) {
       text: t('header.back')
     },
     pendingOption,
+    pendingMeasurements: pendingOption
+      ? favouriteMeasurementsOf(pendingOption, journeyState)
+      : [],
     gearOptionLabels: catalogue
       .filter((option) => option.id !== 'pots')
       .filter((option) => !existingIds.includes(option.id))
@@ -126,8 +141,7 @@ function viewContext(request, catalogue, overrides = {}) {
 }
 
 // Gear added during a live trip is also saved to the vessel favourites so it
-// appears on the account page and can be removed. Its trip measurements are not
-// kept with the favourite.
+// appears on the account page and can be removed.
 async function addJourneyGearToFavourites(
   request,
   journeyState,
@@ -200,7 +214,10 @@ async function handlePendingMeasurementSubmission(
   const fieldErrors = {}
   const values = {}
 
-  for (const measurement of pendingOption.measurements) {
+  for (const measurement of favouriteMeasurementsOf(
+    pendingOption,
+    journeyState
+  )) {
     const { value, error } = validateMeasurement(
       request.payload[measurement.id],
       measurement
@@ -224,22 +241,30 @@ async function handlePendingMeasurementSubmission(
     )
   }
 
-  await addJourneyGearToFavourites(
-    request,
-    journeyState,
-    catalogue,
-    pendingOption.id
-  )
-  setJourneyState(request, {
-    journeyGearIds: [
-      ...new Set([...(journeyState.journeyGearIds || []), pendingOption.id])
-    ],
-    gearMeasurementDetails: {
-      ...journeyState.gearMeasurementDetails,
-      [pendingOption.id]: values
-    },
-    addGearPendingId: null
-  })
+  setJourneyState(request, { addGearPendingId: null })
+  return saveGear(request, h, journeyState, catalogue, pendingOption.id, values)
+}
+
+async function saveGear(request, h, journeyState, catalogue, gearId, values) {
+  if (isCatchRecordJourney(request)) {
+    await addJourneyGearToFavourites(request, journeyState, catalogue, gearId)
+    setJourneyState(request, {
+      journeyGearIds: [
+        ...new Set([...(journeyState.journeyGearIds || []), gearId])
+      ]
+    })
+  } else {
+    await addFavouriteGear(request, gearId)
+    setJourneyState(request, {
+      favouriteGearIds: [
+        ...new Set([
+          ...getFavouriteGearIds(getJourneyState(request), catalogue),
+          gearId
+        ])
+      ]
+    })
+  }
+  saveFavouriteGearMeasurements(request, gearId, values)
   return h
     .redirect(resolveNextPath(request, gearSelectionPath))
     .code(statusCodes.seeOther)
@@ -279,7 +304,7 @@ async function handleGearSearchSubmission(request, h, journeyState, catalogue) {
   }
 
   await getGearItem(matchedOption.id)
-  if (isCatchRecordJourney(request) && matchedOption.measurements?.length) {
+  if (favouriteMeasurementsOf(matchedOption, journeyState).length) {
     setJourneyState(request, {
       addGearPendingId: matchedOption.id,
       addGearPendingContext: pendingContext(request)
@@ -289,36 +314,7 @@ async function handleGearSearchSubmission(request, h, journeyState, catalogue) {
       .code(statusCodes.seeOther)
   }
 
-  if (isCatchRecordJourney(request)) {
-    await addJourneyGearToFavourites(
-      request,
-      journeyState,
-      catalogue,
-      matchedOption.id
-    )
-    setJourneyState(request, {
-      journeyGearIds: [
-        ...new Set([...(journeyState.journeyGearIds || []), matchedOption.id])
-      ]
-    })
-    return h
-      .redirect(resolveNextPath(request, gearSelectionPath))
-      .code(statusCodes.seeOther)
-  }
-
-  await addFavouriteGear(request, matchedOption.id)
-  setJourneyState(request, {
-    favouriteGearIds: [
-      ...new Set([
-        ...getFavouriteGearIds(getJourneyState(request), catalogue),
-        matchedOption.id
-      ])
-    ]
-  })
-
-  return h
-    .redirect(resolveNextPath(request, gearSelectionPath))
-    .code(statusCodes.seeOther)
+  return saveGear(request, h, journeyState, catalogue, matchedOption.id, {})
 }
 
 export const addGearSubmitController = {
@@ -347,7 +343,7 @@ export const addGearSubmitController = {
 
     if (pendingOption) {
       const allowedFields = new Set(
-        pendingOption.measurements.map(({ id }) => id)
+        favouriteMeasurementsOf(pendingOption, journeyState).map(({ id }) => id)
       )
       const hasUnknownFields = Object.keys(request.payload || {}).some(
         (key) => key !== 'gear' && !allowedFields.has(key)
