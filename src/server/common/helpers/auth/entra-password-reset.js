@@ -9,7 +9,7 @@ const POLL_COMPLETION = 'pollUntilComplete'
 
 // CDP masks the word "password" and the text after it, so reason codes are logged as "credential".
 export const cdpSafeReason = (reason) =>
-  reason?.replace(/password/g, 'credential')
+  reason?.replaceAll('password', 'credential')
 
 const trace = (log, fn, message, data, logger) =>
   log({
