@@ -46,6 +46,20 @@ export async function addFavouriteGear(request, id) {
   })
 }
 
+// Fixed measurements are kept with the favourite so they are only asked once.
+export function saveFavouriteGearMeasurements(request, gearId, values) {
+  if (!Object.keys(values).length) {
+    return getJourneyState(request)
+  }
+  const saved = getJourneyState(request).favouriteGearMeasurements || {}
+  return setJourneyState(request, {
+    favouriteGearMeasurements: {
+      ...saved,
+      [gearId]: { ...saved[gearId], ...values }
+    }
+  })
+}
+
 export async function removeFavouriteGears(request, ids) {
   if (!liveCatchRecords()) {
     return getJourneyState(request)

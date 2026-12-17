@@ -29,7 +29,22 @@ const gears = catalogue.map((gear) => ({
 
 let previousFetch
 
-export function mockGearsReferenceData() {
+// The canonical view is the only one saying which measurements are fixed.
+function canonicalGears(fixedMeasurementIds) {
+  return gears.map((gear) => ({
+    id: gear.id,
+    code: gear.code,
+    name: gear.name,
+    applicableCharacteristics: gear.variableMeasurementIds.map((id) => ({
+      id: `${gear.id}-${id}`,
+      characteristicId: id,
+      fixed: fixedMeasurementIds.includes(id),
+      required: false
+    }))
+  }))
+}
+
+export function mockGearsReferenceData({ fixedMeasurementIds = [] } = {}) {
   previousFetch = globalThis.fetch
   vi.stubGlobal(
     'fetch',
@@ -37,12 +52,16 @@ export function mockGearsReferenceData() {
       const parsed = new URL(url)
       if (parsed.pathname === '/api/v1/reference-data/gears') {
         const offset = Number(parsed.searchParams.get('offset'))
+        const items =
+          parsed.searchParams.get('view') === 'canonical'
+            ? canonicalGears(fixedMeasurementIds)
+            : gears
         return Promise.resolve({
           ok: true,
           status: 200,
           headers: { get: () => `"gears-test-${offset}"` },
           json: async () => ({
-            items: gears.slice(offset),
+            items: items.slice(offset),
             measurements,
             total: gears.length,
             offset,

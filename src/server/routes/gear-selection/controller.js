@@ -11,7 +11,7 @@ import {
   setJourneyState
 } from '#/server/common/helpers/journey/navigation.js'
 import {
-  formatGearMeasurements,
+  fixedMeasurementValues,
   getFavouriteGearIds,
   getFavouriteGearMeasurements,
   getFavouriteGearOptions,
@@ -23,7 +23,10 @@ import {
   validateMeasurement
 } from '#/server/common/helpers/gear/measurement-validation.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
-import { loadFavouriteGears } from '#/server/common/helpers/journey/session-favourites.js'
+import {
+  loadFavouriteGears,
+  saveFavouriteGearMeasurements
+} from '#/server/common/helpers/journey/session-favourites.js'
 
 const pageTitle = () => t('web.gear-selection.controller.js.copy.27.1')
 const titleText = () => t('common.errorSummary.title')
@@ -31,7 +34,8 @@ const titleText = () => t('common.errorSummary.title')
 // Pots keeps its own dedicated potsHauled/potsInWater fields (wired into
 // check-answers/records elsewhere) - every other gear type with a catalogue
 // `measurements` config gets the same conditionally-revealed-input pattern,
-// generalised here instead of hardcoded to a single gear id.
+// generalised here instead of hardcoded to a single gear id. Fixed measurements
+// are shown too, prefilled from the favourite, so they can be edited on the trip.
 function measurableOptionsOf(gearId, catalogue) {
   if (gearId === 'pots') {
     return []
@@ -56,40 +60,36 @@ function gearCheckboxItems(
   selectedGearIds,
   favouriteOptions,
   catalogue,
-  measurementDetailsByGearId,
-  favouriteGearMeasurements = {}
+  measurementDetailsByGearId
 ) {
   const details = measurementDetailsByGearId || {}
-  return favouriteOptions.map((option) => {
-    const savedMeasurements = formatGearMeasurements(
-      option,
-      favouriteGearMeasurements[option.id]
+  return favouriteOptions.map((option) => ({
+    value: option.id,
+    text: option.label,
+    hint: option.hint === 'Hint text' ? t('gear.hint.handlines') : option.hint,
+    checked: selectedGearIds.includes(option.id),
+    measurements: gearMeasurementItems(
+      option.id,
+      details[option.id] || {},
+      catalogue
     )
-    const optionHint =
-      option.hint === 'Hint text' ? t('gear.hint.handlines') : option.hint
-    return {
-      value: option.id,
-      text: option.label,
-      hint: savedMeasurements.length
-        ? savedMeasurements.join(', ')
-        : optionHint,
-      checked: selectedGearIds.includes(option.id),
-      measurements: gearMeasurementItems(
-        option.id,
-        details[option.id] || {},
-        catalogue
-      )
-    }
-  })
+  }))
 }
 
-function defaultMeasurementDetails(journeyState) {
-  const defaults = getFavouriteGearMeasurements(journeyState)
-  const details = { ...defaults }
-  for (const [gearId, values] of Object.entries(
-    journeyState.gearMeasurementDetails || {}
-  )) {
-    details[gearId] = { ...defaults[gearId], ...values }
+// Fixed measurements are prefilled from the favourite unless the trip already
+// has a value for them; a blank trip value never hides the saved favourite one.
+function defaultMeasurementDetails(journeyState, catalogue) {
+  const favourites = getFavouriteGearMeasurements(journeyState)
+  const details = { ...journeyState.gearMeasurementDetails }
+  for (const gear of catalogue) {
+    const fixed = fixedMeasurementValues(gear, favourites[gear.id])
+    if (Object.keys(fixed).length) {
+      details[gear.id] = {
+        ...details[gear.id],
+        ...fixed,
+        ...fixedMeasurementValues(gear, details[gear.id])
+      }
+    }
   }
   return details
 }
@@ -120,8 +120,7 @@ function viewContext(request, catalogue, overrides = {}) {
       selectedGearIds,
       favouriteOptions,
       catalogue,
-      defaultMeasurementDetails(journeyState),
-      getFavouriteGearMeasurements(journeyState)
+      defaultMeasurementDetails(journeyState, catalogue)
     ),
     potsDetails: journeyState.potsDetails || {},
     ...overrides
@@ -172,8 +171,7 @@ function renderWithErrors(
             favouriteOptions,
             catalogue,
             measurementDetailsByGearId ||
-              defaultMeasurementDetails(journeyState),
-            getFavouriteGearMeasurements(journeyState)
+              defaultMeasurementDetails(journeyState, catalogue)
           )
         }),
         ...(potsDetails && { potsDetails })
@@ -272,7 +270,44 @@ function validateSelectedGearDetails(gearIds, payload, catalogue) {
   return { ...result, potsValues: pots.potsValues }
 }
 
+// Fixed values entered on the trip are saved back to the favourite, and the
+// trip keeps the gear's fixed and per-trip values together.
+function gearMeasurementsWithFixed(
+  request,
+  gearIds,
+  catalogue,
+  measurementDetails
+) {
+  return Object.fromEntries(
+    gearIds.flatMap((gearId) => {
+      const gear = catalogue.find((item) => item.id === gearId)
+      if (gearId === 'pots' || !gear?.measurements?.length) {
+        return []
+      }
+      const values = measurementDetails[gearId] || {}
+      saveFavouriteGearMeasurements(
+        request,
+        gearId,
+        fixedMeasurementValues(gear, values)
+      )
+      const favourite = getFavouriteGearMeasurements(getJourneyState(request))
+      return [
+        [
+          gearId,
+          { ...fixedMeasurementValues(gear, favourite[gearId]), ...values }
+        ]
+      ]
+    })
+  )
+}
+
 function saveSelectedGears(request, gearIds, catalogue, currentState, details) {
+  const measurementDetailsByGearId = gearMeasurementsWithFixed(
+    request,
+    gearIds,
+    catalogue,
+    details.measurementDetailsByGearId
+  )
   setJourneyState(request, {
     selectedGearIds: gearIds,
     selectedGearNamesById: Object.fromEntries(
@@ -291,7 +326,7 @@ function saveSelectedGears(request, gearIds, catalogue, currentState, details) {
     potsDetails: details.potsValues ?? currentState.potsDetails,
     gearMeasurementDetails: {
       ...currentState.gearMeasurementDetails,
-      ...details.measurementDetailsByGearId
+      ...measurementDetailsByGearId
     }
   })
 }
