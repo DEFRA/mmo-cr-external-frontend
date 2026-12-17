@@ -3,11 +3,11 @@ import Boom from '@hapi/boom'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import {
   INVALID_RECORD_MESSAGE,
-  JSON_CONTENT_TYPE,
   NOT_CONFIGURED_MESSAGE,
   RECORD_STATUSES,
   UNAVAILABLE_MESSAGE,
   artifactFilename,
+  buildHeaders,
   catchRecordState,
   errorFromStatus,
   favouritesPath,
@@ -39,33 +39,9 @@ const DEFAULT_TIMEOUT_MS = 5000
 const DEFAULT_LIST_LIMIT = 100
 const SKIPPER_PROFILE = 'skipper'
 const LOG_SERVICE = 'CATCH-RECORDING'
-const RECORD_ROUTE = '/v1/catch-records/{id}'
+const RECORDS_ROUTE = '/v1/catch-records'
+const RECORD_ROUTE = `${RECORDS_ROUTE}/{id}`
 const SKIPPERS_ROUTE = '/v1/vessels/{id}/skippers'
-
-function buildHeaders(
-  { token, tracingHeader },
-  { binary, payload, version, idempotencyKey, correlationId }
-) {
-  const headers = {
-    Accept: binary
-      ? `application/pdf, ${JSON_CONTENT_TYPE}`
-      : JSON_CONTENT_TYPE,
-    Authorization: `Bearer ${token}`
-  }
-  if (payload !== undefined) {
-    headers['Content-Type'] = JSON_CONTENT_TYPE
-  }
-  if (version !== undefined) {
-    headers['If-Match'] = String(version)
-  }
-  if (idempotencyKey) {
-    headers['Idempotency-Key'] = idempotencyKey
-  }
-  if (correlationId) {
-    headers[tracingHeader] = correlationId
-  }
-  return headers
-}
 
 function send(config, token, path, options) {
   const init = {
@@ -358,8 +334,8 @@ function recordQueryMethods(request) {
       if (status) {
         query.set('status', status)
       }
-      const body = await request(`/v1/catch-records?${query}`, {
-        route: '/v1/catch-records',
+      const body = await request(`${RECORDS_ROUTE}?${query}`, {
+        route: RECORDS_ROUTE,
         correlationId
       })
       if (!isValidRecordList(body)) {
@@ -439,7 +415,7 @@ function draftMethods(fetchJson) {
   return {
     async getCatchRecord({ catchRecordId, correlationId }) {
       const body = await fetchJson(
-        `/v1/catch-records/${encodeURIComponent(catchRecordId)}`,
+        `${RECORDS_ROUTE}/${encodeURIComponent(catchRecordId)}`,
         {
           route: RECORD_ROUTE,
           method: 'GET',
@@ -454,8 +430,8 @@ function draftMethods(fetchJson) {
       return catchRecordState(body)
     },
     async createDraft({ vesselId, idempotencyKey, correlationId }) {
-      const body = await fetchJson('/v1/catch-records', {
-        route: '/v1/catch-records',
+      const body = await fetchJson(RECORDS_ROUTE, {
+        route: RECORDS_ROUTE,
         method: 'POST',
         payload: { vesselId },
         idempotencyKey,
