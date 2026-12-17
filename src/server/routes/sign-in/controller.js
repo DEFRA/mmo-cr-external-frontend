@@ -20,7 +20,6 @@ import {
 } from '#/server/common/helpers/auth/sign-in-throttle.js'
 import { SIGN_IN_ERROR_FLASH_KEY } from '#/server/plugins/auth-guard.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
-import { errorWithoutDetail } from '#/server/common/helpers/logging/error-without-detail.js'
 import { logError, logWarn } from '#/server/common/helpers/logging/trace-log.js'
 
 const LOG_JOURNEY = 'SIGN-IN'
@@ -131,7 +130,7 @@ function logFailure(request, error, fn) {
   if (error?.reason === signInFailure.unavailable) {
     logError({
       ...entry,
-      error: errorWithoutDetail(error, 'Sign-in unavailable')
+      error
     })
   } else {
     logWarn(entry)

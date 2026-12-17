@@ -2,6 +2,7 @@ import { tracedCall } from './traced-call.js'
 
 const LOG_SERVICE = 'REFERENCE-DATA'
 const VESSELS_PATH = '/api/v1/reference-data/vessels'
+const VESSEL_ROUTE = `${VESSELS_PATH}/{id}`
 const DEFAULT_TIMEOUT_MS = 3000
 const INVALID_RESPONSE_MESSAGE =
   'Vessels reference data returned an invalid response'
@@ -60,7 +61,8 @@ function assertPage(page, offset, total, version) {
 async function requestVesselData(
   { serviceUrl, token, timeoutMs, fetchFn },
   path,
-  etag
+  etag,
+  route
 ) {
   const bearerToken = typeof token === 'function' ? await token() : token
   if (!serviceUrl) {
@@ -81,6 +83,7 @@ async function requestVesselData(
       service: LOG_SERVICE,
       fn: 'requestVesselData',
       path,
+      route,
       call: () =>
         fetchFn(`${serviceUrl.replace(/\/$/, '')}${path}`, {
           method: 'GET',
@@ -113,7 +116,7 @@ function isValidPageBody(body, offset) {
 }
 
 async function readVesselPage(request, path, previous, offset, view) {
-  const response = await request(path, previous?.etag)
+  const response = await request(path, previous?.etag, VESSELS_PATH)
   if (response.status === NOT_MODIFIED_STATUS && previous) {
     return previous
   }
@@ -186,7 +189,8 @@ export function createVesselsReferenceDataClient({
   const cache = new Map()
   const inFlight = new Map()
   const configuration = { serviceUrl, token, timeoutMs, fetchFn, cache }
-  const request = (path, etag) => requestVesselData(configuration, path, etag)
+  const request = (path, etag, route) =>
+    requestVesselData(configuration, path, etag, route)
 
   async function getVessels(filters = {}) {
     if (!serviceUrl) {
@@ -226,7 +230,9 @@ export function createVesselsReferenceDataClient({
 
   async function getVessel(id, { view = 'mobile' } = {}) {
     const response = await request(
-      `${VESSELS_PATH}/${encodeURIComponent(id)}?view=${encodeURIComponent(view)}`
+      `${VESSELS_PATH}/${encodeURIComponent(id)}?view=${encodeURIComponent(view)}`,
+      undefined,
+      VESSEL_ROUTE
     )
     if (!response.ok) {
       throw new VesselsReferenceDataError(

@@ -55,7 +55,7 @@ describe('#post', () => {
     )
     const [logged, message] = successCall
     expect(message).toMatch(
-      /^\[AUTHENTICATION\]\[ENTRA\]\[post\]\[RESPONSE-RECEIVED\]\[\{"step":"resetcredential:submit","status":200,"durationMs":\d+\}\]$/
+      /^\[AUTHENTICATION\]\[ENTRA\]\[post\]\[RESPONSE-RECEIVED\]\[\{"step":"resetpassword:submit","status":200,"durationMs":\d+\}\]$/
     )
     expect(message).not.toContain(RESET_BASE)
     expect(logged.entra).toMatchObject({
@@ -99,7 +99,7 @@ describe('#post', () => {
 
     const [[logged, message]] = entraLogger.warn.mock.calls
     expect(message).toBe(
-      '[AUTHENTICATION][ENTRA][post][RESPONSE-ERROR][{"step":"resetcredential:submit","status":400,"error":"invalid_grant","suberror":"credential_too_weak"}]'
+      '[AUTHENTICATION][ENTRA][post][RESPONSE-ERROR][{"step":"resetpassword:submit","status":400,"error":"invalid_grant","suberror":"password_too_weak"}]'
     )
     expect(logged.entra).toMatchObject({ status: 400, response: error })
   })

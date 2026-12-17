@@ -2,6 +2,7 @@ import { tracedCall } from './traced-call.js'
 
 const LOG_SERVICE = 'REFERENCE-DATA'
 const COLLECTION_PATH = '/api/v1/reference-data/map/statistical-areas'
+const FEATURE_ROUTE = `${COLLECTION_PATH}/{id}`
 const DEFAULT_TIMEOUT_MS = 3000
 const NOT_MODIFIED_STATUS = 304
 const SERVER_ERROR_STATUS = 500
@@ -42,7 +43,7 @@ function validateFeature(feature) {
   return feature
 }
 
-async function requestReferenceData(config, path, etag) {
+async function requestReferenceData(config, path, etag, route) {
   const { serviceUrl, token, timeoutMs, fetchFn } = config
   const bearerToken = typeof token === 'function' ? await token() : token
   if (!serviceUrl) {
@@ -63,6 +64,7 @@ async function requestReferenceData(config, path, etag) {
       service: LOG_SERVICE,
       fn: 'requestReferenceData',
       path,
+      route,
       call: () =>
         fetchFn(`${serviceUrl.replace(/\/$/, '')}${path}`, {
           method: 'GET',
@@ -84,7 +86,7 @@ async function requestReferenceData(config, path, etag) {
 }
 
 async function fetchCollection(path, cached, request) {
-  const response = await request(path, cached?.etag)
+  const response = await request(path, cached?.etag, COLLECTION_PATH)
   if (response.status === NOT_MODIFIED_STATUS && cached) {
     return cached
   }
@@ -142,7 +144,8 @@ async function getFeature(id, { itemCache, request }) {
   const cached = itemCache.get(cacheKey)
   const response = await request(
     `${COLLECTION_PATH}/${encodeURIComponent(id)}`,
-    cached?.etag
+    cached?.etag,
+    FEATURE_ROUTE
   )
   if (response.status === NOT_MODIFIED_STATUS && cached) {
     return cached
@@ -182,8 +185,13 @@ export function createMapStatisticalAreasReferenceDataClient({
   const collectionCache = new Map()
   const itemCache = new Map()
   const inFlight = new Map()
-  const request = (path, etag) =>
-    requestReferenceData({ serviceUrl, token, timeoutMs, fetchFn }, path, etag)
+  const request = (path, etag, route) =>
+    requestReferenceData(
+      { serviceUrl, token, timeoutMs, fetchFn },
+      path,
+      etag,
+      route
+    )
 
   return {
     getCollection: (filters = {}) =>

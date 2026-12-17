@@ -137,13 +137,8 @@ function proxyResponseDetails(response) {
 }
 
 // Logs Entra's whole response with tokens redacted; request values (email, password, code) are never logged.
-// CDP masks the word "password" and the text after it, so it is logged as "credential".
-const safeToken = (value) =>
-  typeof value === 'string'
-    ? value
-        .slice(0, MAX_LOGGED_CODE_LENGTH)
-        .replaceAll('password', 'credential')
-    : undefined
+const boundedToken = (value) =>
+  typeof value === 'string' ? value.slice(0, MAX_LOGGED_CODE_LENGTH) : undefined
 
 // Messages carry only bounded codes: never the URL, response body, cause messages, addresses or ports.
 const diagnosticMessage = (message, data) =>
@@ -172,7 +167,7 @@ function logEntraResponse({ step, url, fields, response, body, durationMs }) {
     entraLogger.info(
       { entra },
       diagnosticMessage('RESPONSE-RECEIVED', {
-        step: safeToken(step),
+        step: boundedToken(step),
         status: response.status,
         durationMs
       })
@@ -181,10 +176,10 @@ function logEntraResponse({ step, url, fields, response, body, durationMs }) {
     entraLogger.warn(
       { entra },
       diagnosticMessage('RESPONSE-ERROR', {
-        step: safeToken(step),
+        step: boundedToken(step),
         status: response.status,
-        error: safeToken(body.error ?? 'redirect'),
-        suberror: safeToken(body.suberror)
+        error: boundedToken(body.error ?? 'redirect'),
+        suberror: boundedToken(body.suberror)
       })
     )
   } else {
@@ -228,7 +223,7 @@ function logRequestStarted(step, url, fields) {
         event: 'request_started'
       })
     },
-    diagnosticMessage('REQUEST-STARTED', { step: safeToken(step) })
+    diagnosticMessage('REQUEST-STARTED', { step: boundedToken(step) })
   )
 }
 
@@ -276,8 +271,8 @@ function logNetworkError({ step, url, fields, startedAt, error }) {
       }
     },
     diagnosticMessage('NETWORK-ERROR', {
-      step: safeToken(step),
-      causeCode: safeToken(causeCode)
+      step: boundedToken(step),
+      causeCode: boundedToken(causeCode)
     })
   )
   return { causeCode, causeMessage, causeChain }
@@ -309,6 +304,7 @@ export async function post(
       fn: 'post',
       method: 'POST',
       path: `/${path}`,
+      route: `/${path}`,
       call: () => sendRequest(url, fields)
     })
   } catch (error) {

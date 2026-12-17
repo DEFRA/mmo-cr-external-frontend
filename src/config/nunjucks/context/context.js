@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 
 import { config } from '#/config/config.js'
 import { buildNavigation } from './build-navigation.js'
-import { errorWithoutDetail } from '#/server/common/helpers/logging/error-without-detail.js'
 import { logError } from '#/server/common/helpers/logging/trace-log.js'
 import { currentLanguage } from '#/server/common/helpers/i18n/language-context.js'
 import { translate } from '#/server/common/helpers/i18n/translator.js'
@@ -52,7 +51,7 @@ export function context(request) {
         fn: 'context',
         message: 'FAILURE',
         data: { file: path.basename(manifestPath) },
-        error: errorWithoutDetail(error, 'Asset manifest could not be read')
+        error
       })
     }
   }

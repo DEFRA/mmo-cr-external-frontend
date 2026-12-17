@@ -707,21 +707,23 @@ logInfo({
 
 Journey, entity and message tokens are free-form literal strings chosen per function (upper-kebab-case recommended);
 there is no shared token file. The `REFERENCE` token is omitted when no reference is known. Backend calls are logged
-by `src/server/common/clients/traced-call.js` with service, method, route template, status code and duration only.
+by `src/server/common/clients/traced-call.js` with service, method, static route template, status code and duration only.
 
 Never log form fields (`request.payload`), session contents, cookies, query strings, tokens, OIDC code, state,
 nonce or claims, user ids, emails, names, addresses, vessel ids, or raw library error messages. See
 [ADR 0002](docs/adr/0002-structured-traceable-log-message-format.md); the Catch Record reference is the only
 vessel-derived value allowed in logs per [ADR 0003](docs/adr/0003-exception-log-catch-record-reference.md).
 
-Messages are made safe from CDP's log obfuscation, so they reach OpenSearch intact
-([ADR 0004](docs/adr/0004-cdp-safe-log-messages.md)):
+The log structure `[JOURNEY][REFERENCE][ENTITY][JS_FUNCTION]` reaches OpenSearch exactly as written, and everything
+after it is masked for personal data first:
 
-- Avoid these words in tokens and data keys: `user`, `name`, `address`, `street`, `postcode`, `pass`/`password`,
-  `card`, `registration`, `driving`, `passport` and `birth`. Sign-in and reset tokens use `credential` instead of
-  `password`.
-- Values we cannot rename are de-vowelled where CDP would mask them (`USER_CREATED` becomes `USR_CREATED`).
-- Email addresses and UK phone numbers are redacted.
+- **Structure tokens** must not contain words the CDP log pipeline masks: `user`, `USER`, `username`, `name`, `Name`,
+  `NAME` (and surname/firstname/lastname), `address`, `street`, `postcode`, `pass` or `password`. Where a function name
+  contains one, log a clear alias instead (for example `credential` for `password`, `account` for `user`).
+  `src/server/common/helpers/logging/log-structure.cdp.test.js` fails the build if a token would be masked.
+- **MESSAGE and data** (and `error.message` / `error.stack` in `logError`) have email addresses, UK phone numbers,
+  postcodes, National Insurance numbers, bearer tokens/JWTs, URI credentials and MongoDB duplicate-key values masked
+  by `pii-mask.js`, then go through the CDP pipeline as they are. CDP may mask further words there; that is expected.
 
 ## Docker
 

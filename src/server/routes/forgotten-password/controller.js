@@ -5,7 +5,6 @@ import Joi from 'joi'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { logError, logWarn } from '#/server/common/helpers/logging/trace-log.js'
 import {
-  cdpSafeReason,
   getPendingPasswordReset,
   passwordResetFailure,
   resendPasswordResetCode,
@@ -172,8 +171,8 @@ function logFailure(request, error, fn) {
     fn,
     message: 'FAILURE',
     data: {
-      reason: cdpSafeReason(error?.reason),
-      subError: cdpSafeReason(error?.subError),
+      reason: error?.reason,
+      subError: error?.subError,
       causeCode: error?.causeCode
     },
     logger: request.logger

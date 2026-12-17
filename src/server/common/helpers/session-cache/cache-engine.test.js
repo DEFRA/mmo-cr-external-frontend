@@ -68,7 +68,6 @@ describe('#getCacheEngine', () => {
 
     test('Should log Production warning message', () => {
       expect(mockLoggerError).toHaveBeenCalledWith(
-        { err: undefined },
         '[SERVICE-LIFECYCLE][SESSION-CACHE][getCacheEngine][MEMORY-CACHE-IN-PRODUCTION]'
       )
     })

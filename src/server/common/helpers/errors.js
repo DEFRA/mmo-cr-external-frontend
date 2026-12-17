@@ -24,6 +24,9 @@ function statusCodeMessage(statusCode) {
   }
 }
 
+// The route template (e.g. /records/{id}), never the raw request path, so ids stay out of the logs.
+const routeTemplate = (request) => request.route?.path
+
 export function catchAll(request, h) {
   const { response } = request
 
@@ -49,7 +52,7 @@ export function catchAll(request, h) {
       {
         err: toSafeError(response),
         method: request.method,
-        path: request.path,
+        path: routeTemplate(request),
         statusCode
       },
       formatLogMessage({

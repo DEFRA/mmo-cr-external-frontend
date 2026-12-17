@@ -2,6 +2,7 @@ import { tracedCall } from './traced-call.js'
 
 const LOG_SERVICE = 'REFERENCE-DATA'
 const GEARS_PATH = '/api/v1/reference-data/gears'
+const GEAR_ROUTE = `${GEARS_PATH}/{id}`
 const DEFAULT_TIMEOUT_MS = 3000
 const DEFAULT_PAGE_LIMIT = 500
 const NOT_MODIFIED_STATUS = 304
@@ -64,7 +65,7 @@ function validatePage(page, offset, total, version) {
   }
 }
 
-async function requestReferenceData(config, path, etag) {
+async function requestReferenceData(config, path, etag, route) {
   const { serviceUrl, token, timeoutMs, fetchFn } = config
   const bearerToken = typeof token === 'function' ? await token() : token
   if (!serviceUrl) {
@@ -83,6 +84,7 @@ async function requestReferenceData(config, path, etag) {
       service: LOG_SERVICE,
       fn: 'requestReferenceData',
       path,
+      route,
       call: () =>
         fetchFn(`${serviceUrl.replace(/\/$/, '')}${path}`, {
           method: 'GET',
@@ -129,7 +131,11 @@ async function readPage(query, offset, previous, view, request) {
   const params = new URLSearchParams(query)
   params.set('offset', String(offset))
   params.set('limit', String(DEFAULT_PAGE_LIMIT))
-  const response = await request(`${GEARS_PATH}?${params}`, previous?.etag)
+  const response = await request(
+    `${GEARS_PATH}?${params}`,
+    previous?.etag,
+    GEARS_PATH
+  )
   if (response.status === NOT_MODIFIED_STATUS && previous) {
     return previous
   }
@@ -258,7 +264,8 @@ async function getGear(id, { view = 'mobile', itemCache, request }) {
   try {
     const response = await request(
       `${GEARS_PATH}/${encodeURIComponent(id)}?view=${encodeURIComponent(view)}`,
-      cached?.etag
+      cached?.etag,
+      GEAR_ROUTE
     )
     if (response.status === NOT_MODIFIED_STATUS && cached) {
       return cached.item
@@ -299,8 +306,13 @@ export function createGearsReferenceDataClient({
   const cache = new Map()
   const inFlight = new Map()
   const itemCache = new Map()
-  const request = (path, etag) =>
-    requestReferenceData({ serviceUrl, token, timeoutMs, fetchFn }, path, etag)
+  const request = (path, etag, route) =>
+    requestReferenceData(
+      { serviceUrl, token, timeoutMs, fetchFn },
+      path,
+      etag,
+      route
+    )
 
   return {
     getGears: (filters = {}) =>

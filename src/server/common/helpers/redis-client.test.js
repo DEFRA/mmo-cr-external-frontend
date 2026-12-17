@@ -72,7 +72,7 @@ describe('#buildRedisClient', () => {
       )
     })
 
-    test('Should log an error without the host in its message', () => {
+    test('Should log the connection error with its code and message', () => {
       mockHandlers.error(
         Object.assign(new Error('connect ECONNREFUSED 10.1.2.3:6379'), {
           code: 'ECONNREFUSED'
@@ -81,7 +81,7 @@ describe('#buildRedisClient', () => {
 
       const [, message] = mockLogger.error.mock.calls[0]
       expect(message).toBe(
-        '[SERVICE-LIFECYCLE][REDIS][buildRedisClient][FAILURE][ECONNREFUSED][Redis connection error]'
+        '[SERVICE-LIFECYCLE][REDIS][buildRedisClient][FAILURE][ECONNREFUSED][connect ECONNREFUSED 10.1.2.3:6379]'
       )
     })
   })

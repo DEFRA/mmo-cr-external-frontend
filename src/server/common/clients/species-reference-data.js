@@ -2,6 +2,7 @@ import { tracedCall } from './traced-call.js'
 
 const LOG_SERVICE = 'REFERENCE-DATA'
 const SPECIES_ENDPOINT = '/api/v1/reference-data/species?view=mobile'
+const SPECIES_ROUTE = '/api/v1/reference-data/species'
 const DEFAULT_TIMEOUT_MS = 3000
 const INVALID_RESPONSE_MESSAGE =
   'Species reference data returned an invalid response'
@@ -104,6 +105,7 @@ async function fetchSpeciesPage(
       service: LOG_SERVICE,
       fn: 'fetchSpeciesPage',
       path: SPECIES_ENDPOINT,
+      route: SPECIES_ROUTE,
       call: () =>
         fetchFn(
           `${serviceUrl.replace(/\/$/, '')}${SPECIES_ENDPOINT}&offset=${offset}`,
