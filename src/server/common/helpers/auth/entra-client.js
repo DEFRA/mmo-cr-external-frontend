@@ -3,18 +3,24 @@ import { config } from '#/config/config.js'
 import { fetch as undiciFetch, ProxyAgent } from 'undici'
 import { getTraceId } from '@defra/hapi-tracing'
 import { tracedCall } from '#/server/common/clients/traced-call.js'
+import { formatLogMessage } from '#/server/common/helpers/logging/trace-log.js'
 import { authorityBase, entraSettings } from './entra-config.js'
 
 export const entraLogger = createLogger().child({ component: 'entra-auth' })
 
 const LOG_SERVICE = 'ENTRA-AUTH'
+const LOG_JOURNEY = 'AUTHENTICATION'
+const LOG_ENTITY = 'ENTRA'
+const LOG_FN = 'post'
+const MAX_LOGGED_CODE_LENGTH = 64
 const REQUEST_TIMEOUT_MS = 10000
 const MAX_CAUSE_CHAIN_DEPTH = 5
 const SECRET_RESPONSE_FIELDS = new Set([
   'continuation_token',
   'access_token',
   'refresh_token',
-  'id_token'
+  'id_token',
+  'challenge_target_label'
 ])
 const BROWSER_REQUIRED_SUBERRORS = new Set([
   'mfa_required',
@@ -131,6 +137,24 @@ function proxyResponseDetails(response) {
 }
 
 // Logs Entra's whole response with tokens redacted; request values (email, password, code) are never logged.
+// CDP masks the word "password" and the text after it, so it is logged as "credential".
+const safeToken = (value) =>
+  typeof value === 'string'
+    ? value
+        .slice(0, MAX_LOGGED_CODE_LENGTH)
+        .replaceAll('password', 'credential')
+    : undefined
+
+// Messages carry only bounded codes: never the URL, response body, cause messages, addresses or ports.
+const diagnosticMessage = (message, data) =>
+  formatLogMessage({
+    journey: LOG_JOURNEY,
+    entity: LOG_ENTITY,
+    fn: LOG_FN,
+    message,
+    data
+  })
+
 function logEntraResponse({ step, url, fields, response, body, durationMs }) {
   const entra = {
     ...traceFields(step),
@@ -145,17 +169,26 @@ function logEntraResponse({ step, url, fields, response, body, durationMs }) {
   }
 
   if (response.ok && body && body.challenge_type !== 'redirect') {
-    entraLogger.info({ entra }, `Entra ${step} succeeded`)
+    entraLogger.info(
+      { entra },
+      diagnosticMessage('RESPONSE-RECEIVED', {
+        step: safeToken(step),
+        status: response.status,
+        durationMs
+      })
+    )
   } else if (body?.error || body?.challenge_type === 'redirect') {
     entraLogger.warn(
       { entra },
-      `Entra ${step} returned ${body.error ?? 'redirect'}`
+      diagnosticMessage('RESPONSE-ERROR', {
+        step: safeToken(step),
+        status: response.status,
+        error: safeToken(body.error ?? 'redirect'),
+        suberror: safeToken(body.suberror)
+      })
     )
   } else {
-    entraLogger.error(
-      { entra },
-      `Entra ${step} returned an unexpected response`
-    )
+    entraLogger.error({ entra }, diagnosticMessage('UNEXPECTED-RESPONSE'))
   }
 }
 
@@ -195,7 +228,7 @@ function logRequestStarted(step, url, fields) {
         event: 'request_started'
       })
     },
-    `Entra ${step} request started`
+    diagnosticMessage('REQUEST-STARTED', { step: safeToken(step) })
   )
 }
 
@@ -242,7 +275,10 @@ function logNetworkError({ step, url, fields, startedAt, error }) {
         causeChain
       }
     },
-    `Entra ${step} request failed to reach Entra`
+    diagnosticMessage('NETWORK-ERROR', {
+      step: safeToken(step),
+      causeCode: safeToken(causeCode)
+    })
   )
   return { causeCode, causeMessage, causeChain }
 }
