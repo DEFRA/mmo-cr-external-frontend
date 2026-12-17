@@ -5,10 +5,6 @@ import Boom from '@hapi/boom'
 import { randomUUID } from 'node:crypto'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
-
-const LOG_JOURNEY = 'CATCH-DRAFT'
-const LOG_ENTITY = 'CATCH-RECORD'
-const SUCCESS = 'SUCCESS'
 import {
   catchRecordService,
   liveCatchRecords
@@ -18,6 +14,10 @@ import {
   resumeDraftPath
 } from '#/server/common/helpers/journey/navigation.js'
 import { recordJourney } from '#/server/common/helpers/journey/catch-record-mapping.js'
+
+const LOG_JOURNEY = 'CATCH-DRAFT'
+const LOG_ENTITY = 'CATCH-RECORD'
+const SUCCESS = 'SUCCESS'
 
 const errorText = () => t('catchRecord.draftAction.validation.none')
 const MAX_RECORD_ID_LENGTH = 200
@@ -141,7 +141,7 @@ export const draftSubmitController = {
         journey: LOG_JOURNEY,
         reference: action.reference,
         entity: LOG_ENTITY,
-        fn: 'handler',
+        fn: 'deleteDraft',
         message: 'DRAFT-DELETED',
         logger: request.logger
       })
@@ -167,7 +167,7 @@ export const draftSubmitController = {
       journey: LOG_JOURNEY,
       reference: action.reference,
       entity: LOG_ENTITY,
-      fn: 'handler',
+      fn: 'resumeDraft',
       message: SUCCESS,
       logger: request.logger
     })

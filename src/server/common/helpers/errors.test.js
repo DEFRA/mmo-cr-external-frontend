@@ -51,7 +51,8 @@ describe('#catchAll', () => {
   const errorPage = 'error/index'
   const mockRequest = (statusCode) => ({
     method: 'get',
-    path: '/records',
+    path: '/records/abc123',
+    route: { path: '/records/{id}' },
     response: {
       isBoom: true,
       stack: mockStack,
@@ -90,7 +91,7 @@ describe('#catchAll', () => {
         'log.level': level,
         message: `[REQUEST-HANDLING][ERROR-PAGE][catchAll][${level === 'error' ? 'FAILURE' : 'REJECTED'}][{"method":"get","statusCode":${statusCode}}]`,
         method: 'get',
-        path: '/records',
+        path: '/records/{id}',
         statusCode,
         error: {
           type: 'Error',
@@ -113,7 +114,7 @@ describe('#catchAll', () => {
         {
           err: request.response,
           method: 'get',
-          path: '/records',
+          path: '/records/{id}',
           statusCode: statusCodes.forbidden
         },
         '[REQUEST-HANDLING][ERROR-PAGE][catchAll][REJECTED][{"method":"get","statusCode":403}]'
@@ -221,7 +222,7 @@ describe('#catchAll', () => {
         {
           err: request.response,
           method: 'get',
-          path: '/records',
+          path: '/records/{id}',
           statusCode
         },
         `[REQUEST-HANDLING][ERROR-PAGE][catchAll][FAILURE][{"method":"get","statusCode":${statusCode}}]`

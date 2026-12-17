@@ -3,11 +3,11 @@ import Boom from '@hapi/boom'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import {
   INVALID_RECORD_MESSAGE,
-  JSON_CONTENT_TYPE,
   NOT_CONFIGURED_MESSAGE,
   RECORD_STATUSES,
   UNAVAILABLE_MESSAGE,
   artifactFilename,
+  buildHeaders,
   catchRecordState,
   errorFromStatus,
   favouritesPath,
@@ -39,31 +39,9 @@ const DEFAULT_TIMEOUT_MS = 5000
 const DEFAULT_LIST_LIMIT = 100
 const SKIPPER_PROFILE = 'skipper'
 const LOG_SERVICE = 'CATCH-RECORDING'
-
-function buildHeaders(
-  { token, tracingHeader },
-  { binary, payload, version, idempotencyKey, correlationId }
-) {
-  const headers = {
-    Accept: binary
-      ? `application/pdf, ${JSON_CONTENT_TYPE}`
-      : JSON_CONTENT_TYPE,
-    Authorization: `Bearer ${token}`
-  }
-  if (payload !== undefined) {
-    headers['Content-Type'] = JSON_CONTENT_TYPE
-  }
-  if (version !== undefined) {
-    headers['If-Match'] = String(version)
-  }
-  if (idempotencyKey) {
-    headers['Idempotency-Key'] = idempotencyKey
-  }
-  if (correlationId) {
-    headers[tracingHeader] = correlationId
-  }
-  return headers
-}
+const RECORDS_ROUTE = '/v1/catch-records'
+const RECORD_ROUTE = `${RECORDS_ROUTE}/{id}`
+const SKIPPERS_ROUTE = '/v1/vessels/{id}/skippers'
 
 function send(config, token, path, options) {
   const init = {
@@ -80,6 +58,7 @@ function send(config, token, path, options) {
     fn: 'send',
     method: options.method,
     path,
+    route: options.route,
     call: () =>
       config.fetchFn(`${trimTrailingSlashes(config.serviceUrl)}${path}`, init)
   })
@@ -166,10 +145,12 @@ function createTransport(config) {
 
 function favouriteOperations(request, { resource, label, idField, field }) {
   const listPath = (vesselId) => favouritesPath(vesselId, undefined, resource)
+  const listRoute = `/v1/vessels/{id}/favourite-${resource}`
   return {
     async list({ vesselId, correlationId }) {
       return requireFavourites(
         await request(listPath(vesselId), {
+          route: listRoute,
           correlationId,
           vesselProfile: label
         }),
@@ -181,6 +162,7 @@ function favouriteOperations(request, { resource, label, idField, field }) {
       requireFavouriteId(id)
       const result = requireFavourites(
         await request(listPath(vesselId), {
+          route: listRoute,
           method: 'POST',
           payload: { [idField]: id },
           correlationId,
@@ -199,6 +181,7 @@ function favouriteOperations(request, { resource, label, idField, field }) {
     remove({ vesselId, [idField]: id, correlationId }) {
       requireFavouriteId(id)
       return request(favouritesPath(vesselId, id, resource), {
+        route: `${listRoute}/{id}`,
         method: 'DELETE',
         correlationId,
         vesselProfile: label
@@ -244,6 +227,7 @@ function skipperClientMethods(request) {
     async listSkippers({ vesselId, correlationId }) {
       return requireSkippers(
         await request(skippersPath(vesselId), {
+          route: SKIPPERS_ROUTE,
           correlationId,
           vesselProfile: SKIPPER_PROFILE
         }),
@@ -257,6 +241,7 @@ function skipperClientMethods(request) {
       }
       const result = requireSkippers(
         await request(skippersPath(vesselId), {
+          route: SKIPPERS_ROUTE,
           method: 'POST',
           payload: value,
           idempotencyKey,
@@ -277,6 +262,7 @@ function skipperClientMethods(request) {
         throw Boom.badRequest('A skipper ID is required')
       }
       return request(skippersPath(vesselId, skipperId), {
+        route: `${SKIPPERS_ROUTE}/{id}`,
         method: 'DELETE',
         correlationId,
         vesselProfile: SKIPPER_PROFILE
@@ -290,6 +276,7 @@ function recordMutationMethods(request) {
     return requireRecord(
       await request(`${recordPath(catchRecordId)}${suffix}`, {
         ...options,
+        route: `${RECORD_ROUTE}${suffix}`,
         method
       }),
       catchRecordId
@@ -311,6 +298,7 @@ function recordMutationMethods(request) {
     deleteRecord({ catchRecordId, ...options }) {
       return request(recordPath(catchRecordId), {
         ...options,
+        route: RECORD_ROUTE,
         method: 'DELETE'
       })
     },
@@ -346,7 +334,8 @@ function recordQueryMethods(request) {
       if (status) {
         query.set('status', status)
       }
-      const body = await request(`/v1/catch-records?${query}`, {
+      const body = await request(`${RECORDS_ROUTE}?${query}`, {
+        route: RECORDS_ROUTE,
         correlationId
       })
       if (!isValidRecordList(body)) {
@@ -358,7 +347,10 @@ function recordQueryMethods(request) {
     },
     async getRecord({ catchRecordId, correlationId }) {
       const body = requireRecord(
-        await request(recordPath(catchRecordId), { correlationId }),
+        await request(recordPath(catchRecordId), {
+          route: RECORD_ROUTE,
+          correlationId
+        }),
         catchRecordId
       )
       if (!isValidRecordDetail(body)) {
@@ -379,7 +371,7 @@ function submissionMethods(request) {
       validateLimit(limit)
       const body = await request(
         `${recordPath(catchRecordId)}/history?limit=${limit}`,
-        { correlationId }
+        { route: `${RECORD_ROUTE}/history`, correlationId }
       )
       if (!isValidHistory(body, catchRecordId)) {
         throw Boom.badGateway(
@@ -390,6 +382,7 @@ function submissionMethods(request) {
     },
     async listSubmissions({ catchRecordId, correlationId }) {
       const body = await request(`${recordPath(catchRecordId)}/submissions`, {
+        route: `${RECORD_ROUTE}/submissions`,
         correlationId
       })
       if (!isValidSubmissionList(body, catchRecordId)) {
@@ -408,7 +401,11 @@ function submissionMethods(request) {
       validateArtifact(submissionNumber, artifactType)
       return request(
         `${recordPath(catchRecordId)}/submissions/${submissionNumber}/${artifactType}`,
-        { correlationId, binary: true }
+        {
+          route: `${RECORD_ROUTE}/submissions/{id}/{id}`,
+          correlationId,
+          binary: true
+        }
       )
     }
   }
@@ -418,8 +415,9 @@ function draftMethods(fetchJson) {
   return {
     async getCatchRecord({ catchRecordId, correlationId }) {
       const body = await fetchJson(
-        `/v1/catch-records/${encodeURIComponent(catchRecordId)}`,
+        `${RECORDS_ROUTE}/${encodeURIComponent(catchRecordId)}`,
         {
+          route: RECORD_ROUTE,
           method: 'GET',
           correlationId,
           expectedStatus: statusCodes.ok,
@@ -432,7 +430,8 @@ function draftMethods(fetchJson) {
       return catchRecordState(body)
     },
     async createDraft({ vesselId, idempotencyKey, correlationId }) {
-      const body = await fetchJson('/v1/catch-records', {
+      const body = await fetchJson(RECORDS_ROUTE, {
+        route: RECORDS_ROUTE,
         method: 'POST',
         payload: { vesselId },
         idempotencyKey,

@@ -2,6 +2,7 @@ import { tracedCall } from './traced-call.js'
 
 const LOG_SERVICE = 'REFERENCE-DATA'
 const PORTS_ENDPOINT = '/api/v1/reference-data/ports?view=mobile'
+const PORTS_ROUTE = '/api/v1/reference-data/ports'
 const DEFAULT_TIMEOUT_MS = 3000
 const INVALID_RESPONSE_MESSAGE =
   'Ports reference data returned an invalid response'
@@ -47,7 +48,8 @@ function validatePage(page, offset, total, version) {
 async function requestReferenceData(
   { serviceUrl, token, timeoutMs, fetchFn },
   path,
-  etag
+  etag,
+  route
 ) {
   const bearerToken = typeof token === 'function' ? await token() : token
   if (!serviceUrl) {
@@ -66,6 +68,7 @@ async function requestReferenceData(
       service: LOG_SERVICE,
       fn: 'requestReferenceData',
       path,
+      route,
       call: () =>
         fetchFn(`${serviceUrl.replace(/\/$/, '')}${path}`, {
           method: 'GET',
@@ -103,7 +106,8 @@ function parsePageBody(body, offset) {
 async function readPortPage(request, offset, previous) {
   const response = await request(
     `${PORTS_ENDPOINT}&offset=${offset}`,
-    previous?.etag
+    previous?.etag,
+    PORTS_ROUTE
   )
   if (response.status === NOT_MODIFIED_STATUS && previous) {
     return previous
@@ -159,8 +163,13 @@ export function createPortsReferenceDataClient({
 } = {}) {
   let cached
   let inFlight = null
-  const request = (path, etag) =>
-    requestReferenceData({ serviceUrl, token, timeoutMs, fetchFn }, path, etag)
+  const request = (path, etag, route) =>
+    requestReferenceData(
+      { serviceUrl, token, timeoutMs, fetchFn },
+      path,
+      etag,
+      route
+    )
 
   async function getPorts() {
     if (!serviceUrl) {
@@ -191,7 +200,9 @@ export function createPortsReferenceDataClient({
 
   async function getPort(id) {
     const response = await request(
-      `/api/v1/reference-data/ports/${encodeURIComponent(id)}?view=mobile`
+      `/api/v1/reference-data/ports/${encodeURIComponent(id)}?view=mobile`,
+      undefined,
+      `${PORTS_ROUTE}/{id}`
     )
     if (!response.ok) {
       throw new PortsReferenceDataError(

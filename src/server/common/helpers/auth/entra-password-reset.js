@@ -7,10 +7,6 @@ const LOG_ENTITY = 'ENTRA-RESET'
 const SUCCESS = 'SUCCESS'
 const POLL_COMPLETION = 'pollUntilComplete'
 
-// CDP masks the word "password" and the text after it, so reason codes are logged as "credential".
-export const cdpSafeReason = (reason) =>
-  reason?.replaceAll('password', 'credential')
-
 const trace = (log, fn, message, data, logger) =>
   log({
     journey: LOG_JOURNEY,
@@ -302,7 +298,7 @@ export async function setNewPassword(request, newPassword) {
       logWarn,
       'setNewCredential',
       'FAILURE',
-      { reason: cdpSafeReason(resetError.reason) },
+      { reason: resetError.reason },
       request.logger
     )
     if (resetError.continuationToken) {

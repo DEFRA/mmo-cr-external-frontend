@@ -196,15 +196,17 @@ export const catchRecordPersistence = {
       const progress = { mutationAttempted: false }
       try {
         await saveChangedSections(request, before, progress)
-        logInfo({
-          journey: LOG_JOURNEY,
-          reference: before.reference,
-          entity: LOG_ENTITY,
-          fn: FN,
-          message: 'SUCCESS',
-          data: { sections: [SECTION_ROUTES[request.route.path]].flat() },
-          logger: request.logger
-        })
+        if (progress.mutationAttempted) {
+          logInfo({
+            journey: LOG_JOURNEY,
+            reference: before.reference,
+            entity: LOG_ENTITY,
+            fn: FN,
+            message: 'SUCCESS',
+            data: { sections: [SECTION_ROUTES[request.route.path]].flat() },
+            logger: request.logger
+          })
+        }
       } catch (error) {
         restoreBeforeFailure(request, before, progress.mutationAttempted)
         logError({

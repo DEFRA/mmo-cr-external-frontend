@@ -439,3 +439,28 @@ export function catchRecordState(body) {
     submissionEligible: body.submissionEligible
   }
 }
+
+export function buildHeaders(
+  { token, tracingHeader },
+  { binary, payload, version, idempotencyKey, correlationId }
+) {
+  const headers = {
+    Accept: binary
+      ? `application/pdf, ${JSON_CONTENT_TYPE}`
+      : JSON_CONTENT_TYPE,
+    Authorization: `Bearer ${token}`
+  }
+  if (payload !== undefined) {
+    headers['Content-Type'] = JSON_CONTENT_TYPE
+  }
+  if (version !== undefined) {
+    headers['If-Match'] = String(version)
+  }
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = idempotencyKey
+  }
+  if (correlationId) {
+    headers[tracingHeader] = correlationId
+  }
+  return headers
+}

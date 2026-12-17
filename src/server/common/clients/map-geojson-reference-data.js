@@ -27,7 +27,14 @@ function validateFeatureCollection(body, dataset, label) {
   return body
 }
 
-async function requestLayer({ url, bearerToken, timeoutMs, fetchFn, cached }) {
+async function requestLayer({
+  url,
+  route,
+  bearerToken,
+  timeoutMs,
+  fetchFn,
+  cached
+}) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
@@ -35,6 +42,7 @@ async function requestLayer({ url, bearerToken, timeoutMs, fetchFn, cached }) {
       service: LOG_SERVICE,
       fn: 'requestLayer',
       path: url,
+      route,
       call: () =>
         fetchFn(url, {
           method: 'GET',
@@ -66,6 +74,7 @@ async function readLayer(response, dataset, label) {
 
 async function fetchLayer({
   url,
+  route,
   dataset,
   label,
   bearerToken,
@@ -77,6 +86,7 @@ async function fetchLayer({
   try {
     response = await requestLayer({
       url,
+      route,
       bearerToken,
       timeoutMs,
       fetchFn,
@@ -147,6 +157,7 @@ export function createMapGeoJsonReferenceDataClient({
 
     inFlight = fetchLayer({
       url: `${serviceUrl.replace(/\/$/, '')}${endpoint}`,
+      route: endpoint,
       dataset,
       label,
       bearerToken,

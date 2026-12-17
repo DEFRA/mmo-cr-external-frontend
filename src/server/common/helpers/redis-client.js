@@ -1,6 +1,5 @@
 import { Cluster, Redis } from 'ioredis'
 
-import { errorWithoutDetail } from './logging/error-without-detail.js'
 import { logError, logInfo } from './logging/trace-log.js'
 
 const LOG_JOURNEY = 'SERVICE-LIFECYCLE'
@@ -68,13 +67,12 @@ export function buildRedisClient(redisConfig) {
   })
 
   redisClient.on('error', (error) => {
-    // Connection errors can embed the cache host address, so only the type and code are kept.
     logError({
       journey: LOG_JOURNEY,
       entity: LOG_ENTITY,
       fn: 'buildRedisClient',
       message: 'FAILURE',
-      error: errorWithoutDetail(error, 'Redis connection error')
+      error
     })
   })
 
