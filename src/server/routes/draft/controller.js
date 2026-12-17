@@ -4,6 +4,11 @@ import Joi from 'joi'
 import Boom from '@hapi/boom'
 import { randomUUID } from 'node:crypto'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'CATCH-DRAFT'
+const LOG_ENTITY = 'CATCH-RECORD'
+const SUCCESS = 'SUCCESS'
 import {
   catchRecordService,
   liveCatchRecords
@@ -132,6 +137,14 @@ export const draftSubmitController = {
         request.yar.set('journey', {})
       }
       request.yar.clear('draftAction')
+      logInfo({
+        journey: LOG_JOURNEY,
+        reference: action.reference,
+        entity: LOG_ENTITY,
+        fn: 'handler',
+        message: 'DRAFT-DELETED',
+        logger: request.logger
+      })
       return h.redirect('/records').code(statusCodes.seeOther)
     }
     if (!liveCatchRecords()) {
@@ -150,6 +163,14 @@ export const draftSubmitController = {
     }
     request.yar.set('journey', recordJourney(record))
     request.yar.clear('draftAction')
+    logInfo({
+      journey: LOG_JOURNEY,
+      reference: action.reference,
+      entity: LOG_ENTITY,
+      fn: 'handler',
+      message: SUCCESS,
+      logger: request.logger
+    })
     return h.redirect(resumeDraftPath(request)).code(statusCodes.seeOther)
   }
 }

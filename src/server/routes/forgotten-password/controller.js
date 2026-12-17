@@ -3,7 +3,9 @@ import { t } from '#/server/common/helpers/i18n/translator.js'
 import Joi from 'joi'
 
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { logError, logWarn } from '#/server/common/helpers/logging/trace-log.js'
 import {
+  cdpSafeReason,
   getPendingPasswordReset,
   passwordResetFailure,
   resendPasswordResetCode,
@@ -11,6 +13,9 @@ import {
   startPasswordReset,
   verifyPasswordResetCode
 } from '#/server/common/helpers/auth/entra-password-reset.js'
+
+const LOG_JOURNEY = 'ACCOUNT-RECOVERY'
+const LOG_ENTITY = 'ENTRA-RESET'
 
 export const START_PATH = '/forgotten-password'
 export const CODE_PATH = '/forgotten-password/code'
@@ -159,19 +164,29 @@ function restart(request, h, reason, step) {
   return h.redirect(START_PATH).code(statusCodes.seeOther)
 }
 
-function logFailure(request, error, message) {
-  const fields = {
-    reason: error?.reason,
-    errorCode: error?.errorCode,
-    subError: error?.subError,
-    causeCode: error?.causeCode,
-    causeMessage: error?.causeMessage,
-    causeChain: error?.causeChain
+// Only reason codes are logged: Entra error text and cause messages can embed addresses or hosts.
+function logFailure(request, error, fn) {
+  const entry = {
+    journey: LOG_JOURNEY,
+    entity: LOG_ENTITY,
+    fn,
+    message: 'FAILURE',
+    data: {
+      reason: cdpSafeReason(error?.reason),
+      subError: cdpSafeReason(error?.subError),
+      causeCode: error?.causeCode
+    },
+    logger: request.logger
   }
   if (error?.reason === passwordResetFailure.unavailable) {
-    request.logger.error(fields, message)
+    logError({
+      ...entry,
+      error: Object.assign(new Error('Reset unavailable'), {
+        name: 'ResetError'
+      })
+    })
   } else {
-    request.logger.warn(fields, message)
+    logWarn(entry)
   }
 }
 
@@ -215,7 +230,7 @@ export const forgottenPasswordSubmitController = {
       await startPasswordReset(request, email)
       return h.redirect(CODE_PATH).code(statusCodes.seeOther)
     } catch (error) {
-      logFailure(request, error, 'Password reset could not be started')
+      logFailure(request, error, 'forgottenSubmitController')
       return startView(
         request,
         h,
@@ -258,7 +273,7 @@ export const forgottenPasswordCodeSubmitController = {
       await verifyPasswordResetCode(request, code)
       return h.redirect(NEW_PASSWORD_PATH).code(statusCodes.seeOther)
     } catch (error) {
-      logFailure(request, error, 'Password reset code was rejected')
+      logFailure(request, error, 'forgottenCodeSubmitController')
       if (INLINE_CODE_REASONS.has(error?.reason)) {
         return codeView(
           request,
@@ -283,7 +298,7 @@ export const forgottenPasswordResendController = {
       request.yar.flash(NOTICE_FLASH_KEY, t('forgottenPassword.code.resent'))
       return h.redirect(CODE_PATH).code(statusCodes.seeOther)
     } catch (error) {
-      logFailure(request, error, 'Password reset code could not be resent')
+      logFailure(request, error, 'forgottenResendController')
       return restart(request, h, error?.reason, 'resend')
     }
   }
@@ -346,7 +361,7 @@ export const forgottenPasswordNewPasswordSubmitController = {
       request.yar.flash(COMPLETE_FLASH_KEY, true)
       return h.redirect(COMPLETE_PATH).code(statusCodes.seeOther)
     } catch (error) {
-      logFailure(request, error, 'New password was rejected')
+      logFailure(request, error, 'forgottenNewCredentialSubmitController')
       if (PASSWORD_REASONS.has(error?.reason)) {
         return newPasswordView(
           h,

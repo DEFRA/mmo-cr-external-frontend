@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs'
 
 import { config } from '#/config/config.js'
 import { buildNavigation } from './build-navigation.js'
-import { createLogger } from '#/server/common/helpers/logging/logger.js'
+import { errorWithoutDetail } from '#/server/common/helpers/logging/error-without-detail.js'
+import { logError } from '#/server/common/helpers/logging/trace-log.js'
 import { currentLanguage } from '#/server/common/helpers/i18n/language-context.js'
 import { translate } from '#/server/common/helpers/i18n/translator.js'
 
-const logger = createLogger()
 const assetPath = config.get('assetPath')
 const manifestPath = path.join(
   config.get('root'),
@@ -46,7 +46,14 @@ export function context(request) {
     try {
       viteManifest = JSON.parse(readFileSync(manifestPath, 'utf-8'))
     } catch (error) {
-      logger.error(`Vite ${path.basename(manifestPath)} not found`)
+      logError({
+        journey: 'SERVICE-LIFECYCLE',
+        entity: 'ASSET-MANIFEST',
+        fn: 'context',
+        message: 'FAILURE',
+        data: { file: path.basename(manifestPath) },
+        error: errorWithoutDetail(error, 'Asset manifest could not be read')
+      })
     }
   }
 

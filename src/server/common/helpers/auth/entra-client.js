@@ -2,10 +2,12 @@ import { createLogger } from '#/server/common/helpers/logging/logger.js'
 import { config } from '#/config/config.js'
 import { fetch as undiciFetch, ProxyAgent } from 'undici'
 import { getTraceId } from '@defra/hapi-tracing'
+import { tracedCall } from '#/server/common/clients/traced-call.js'
 import { authorityBase, entraSettings } from './entra-config.js'
 
 export const entraLogger = createLogger().child({ component: 'entra-auth' })
 
+const LOG_SERVICE = 'ENTRA-AUTH'
 const REQUEST_TIMEOUT_MS = 10000
 const MAX_CAUSE_CHAIN_DEPTH = 5
 const SECRET_RESPONSE_FIELDS = new Set([
@@ -266,7 +268,13 @@ export async function post(
   let response
   try {
     logRequestStarted(step, url, fields)
-    response = await sendRequest(url, fields)
+    response = await tracedCall({
+      service: LOG_SERVICE,
+      fn: 'post',
+      method: 'POST',
+      path: `/${path}`,
+      call: () => sendRequest(url, fields)
+    })
   } catch (error) {
     const cause = logNetworkError({ step, url, fields, startedAt, error })
     throw unavailableError(error, cause)

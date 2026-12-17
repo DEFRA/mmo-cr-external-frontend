@@ -20,6 +20,11 @@ import {
 } from '#/server/common/helpers/auth/sign-in-throttle.js'
 import { SIGN_IN_ERROR_FLASH_KEY } from '#/server/plugins/auth-guard.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { errorWithoutDetail } from '#/server/common/helpers/logging/error-without-detail.js'
+import { logError, logWarn } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'SIGN-IN'
+const LOG_ENTITY = 'ENTRA-SIGN-IN'
 
 const CODE_PATH = '/sign-in/code'
 const MAX_EMAIL_LENGTH = 254
@@ -108,20 +113,28 @@ function codeView(request, h, { fieldErrors = {}, notice } = {}) {
   })
 }
 
-function logFailure(request, error, message) {
-  const fields = {
-    reason: error?.reason,
-    errorCode: error?.errorCode,
-    subError: error?.subError,
-    causeCode: error?.causeCode,
-    causeMessage: error?.causeMessage,
-    causeChain: error?.causeChain
+// Only reason codes are logged (never the OIDC error query value): Entra error text and cause messages can embed addresses or hosts.
+function logFailure(request, error, fn) {
+  const entry = {
+    journey: LOG_JOURNEY,
+    entity: LOG_ENTITY,
+    fn,
+    message: 'FAILURE',
+    data: {
+      reason: error?.reason,
+      subError: error?.subError,
+      causeCode: error?.causeCode
+    },
+    logger: request.logger
   }
 
   if (error?.reason === signInFailure.unavailable) {
-    request.logger.error(fields, message)
+    logError({
+      ...entry,
+      error: errorWithoutDetail(error, 'Sign-in unavailable')
+    })
   } else {
-    request.logger.warn(fields, message)
+    logWarn(entry)
   }
 }
 
@@ -179,7 +192,7 @@ function signInInputProblem(email, password) {
 }
 
 async function signInFailureResponse(request, h, error, email) {
-  logFailure(request, error, 'Entra sign-in was rejected')
+  logFailure(request, error, 'signInFailureResponse')
 
   if (error?.reason === signInFailure.browserRequired) {
     const fallback = toBrowserFallback(request, h, email)
@@ -212,7 +225,13 @@ export const signInSubmitController = {
     }
 
     if (await isSignInLocked(request, email)) {
-      request.logger.warn('Entra sign-in blocked after repeated failures')
+      logWarn({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'signInSubmitController',
+        message: 'LOCKED-OUT',
+        logger: request.logger
+      })
       return signInView(request, h, { error: messages.locked, email }).code(
         statusCodes.tooManyRequests
       )
@@ -265,7 +284,7 @@ export const signInCodeSubmitController = {
       const result = await submitSignInCode(request, code)
       return completeSignIn(request, h, result, 'native')
     } catch (error) {
-      logFailure(request, error, 'Entra sign-in code was rejected')
+      logFailure(request, error, 'signInCodeSubmitController')
 
       if (error?.reason === signInFailure.invalidCode) {
         return codeView(request, h, {
@@ -296,7 +315,7 @@ export const signInCodeResendController = {
       await resendSignInCode(request)
       return codeView(request, h, { notice: messages.codeResent })
     } catch (error) {
-      logFailure(request, error, 'Entra sign-in code could not be resent')
+      logFailure(request, error, 'signInCodeResendController')
       return redirectToSignIn(request, h, error?.reason)
     }
   }
@@ -312,7 +331,7 @@ export const authCallbackController = {
       const result = await completeBrowserSignIn(request, request.query)
       return noStore(completeSignIn(request, h, result, 'browser'))
     } catch (error) {
-      logFailure(request, error, 'Entra browser sign-in was rejected')
+      logFailure(request, error, 'authCallbackController')
       return noStore(redirectToSignIn(request, h, error?.reason))
     }
   }

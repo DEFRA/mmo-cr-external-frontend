@@ -88,7 +88,7 @@ describe('#catchAll', () => {
       expect(write).toHaveBeenCalledTimes(1)
       expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({
         'log.level': level,
-        message: 'Request failed',
+        message: `[REQUEST-HANDLING][ERROR-PAGE][catchAll][${level === 'error' ? 'FAILURE' : 'REJECTED'}][{"method":"get","statusCode":${statusCode}}]`,
         method: 'get',
         path: '/records',
         statusCode,
@@ -116,7 +116,7 @@ describe('#catchAll', () => {
           path: '/records',
           statusCode: statusCodes.forbidden
         },
-        'Request failed'
+        '[REQUEST-HANDLING][ERROR-PAGE][catchAll][REJECTED][{"method":"get","statusCode":403}]'
       )
       expect(mockErrorLogger).not.toHaveBeenCalled()
       expect(mockToolkitCode).toHaveBeenCalledWith(statusCodes.forbidden)
@@ -224,7 +224,7 @@ describe('#catchAll', () => {
           path: '/records',
           statusCode
         },
-        'Request failed'
+        `[REQUEST-HANDLING][ERROR-PAGE][catchAll][FAILURE][{"method":"get","statusCode":${statusCode}}]`
       )
       expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
         pageTitle: 'Something went wrong',

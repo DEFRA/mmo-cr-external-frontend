@@ -2,6 +2,7 @@ import { t } from '#/server/common/helpers/i18n/translator.js'
 import { localizeSummarySections } from '#/server/common/helpers/records/localize-summary.js'
 
 import { randomUUID } from 'node:crypto'
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
 import Boom from '@hapi/boom'
 import { catchRecordService } from '#/server/common/helpers/journey/catch-record-service.js'
 import {
@@ -88,6 +89,15 @@ export async function startAmendment(request, h) {
     idempotencyKey: amendment.key,
     amendmentReason: request.payload.editReason,
     correlationId
+  })
+  logInfo({
+    journey: 'CATCH-AMENDMENT',
+    reference: record.catchRecordReference,
+    entity: 'CATCH-RECORD',
+    fn: 'startAmendment',
+    message: 'SUCCESS',
+    data: { version: saved.version },
+    logger: request.logger
   })
   request.yar.set('journey', { ...journey, version: saved.version })
   setAmendmentState(request, {

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 
 import { config } from '#/config/config.js'
+import { logDebug } from '#/server/common/helpers/logging/trace-log.js'
 
 const MAX_FAILED_ATTEMPTS = 10
 const LOCKOUT_WINDOW_MINUTES = 15
@@ -35,7 +36,16 @@ export async function isSignInLocked(request, email) {
 export async function recordFailedSignIn(request, email) {
   const cache = request.server.app.signInAttempts
   const key = keyFor(email)
-  await cache.set(key, ((await cache.get(key)) ?? 0) + 1)
+  const failures = ((await cache.get(key)) ?? 0) + 1
+  await cache.set(key, failures)
+  logDebug({
+    journey: 'SIGN-IN',
+    entity: 'SIGN-IN-THROTTLE',
+    fn: 'recordFailedSignIn',
+    message: 'SUCCESS',
+    data: { failures },
+    logger: request.logger
+  })
 }
 
 export async function clearFailedSignIns(request, email) {

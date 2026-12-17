@@ -4,7 +4,11 @@ import {
   isSignedIn,
   signOut
 } from '#/server/common/helpers/auth/session.js'
+import { logInfo, logWarn } from '#/server/common/helpers/logging/trace-log.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+
+const LOG_JOURNEY = 'SESSION'
+const LOG_ENTITY = 'AUTH-GUARD'
 
 export const SIGN_IN_ERROR_FLASH_KEY = 'signInError'
 export const SESSION_EXPIRED_MESSAGE =
@@ -54,6 +58,13 @@ export const authGuard = {
           }
           signOut(request)
           request.yar.flash(SIGN_IN_ERROR_FLASH_KEY, SESSION_EXPIRED_MESSAGE)
+          logInfo({
+            journey: LOG_JOURNEY,
+            entity: LOG_ENTITY,
+            fn: 'onPreHandler',
+            message: 'SESSION-EXPIRED',
+            logger: request.logger
+          })
         }
 
         return h.redirect('/sign-in').code(statusCodes.found).takeover()
@@ -71,10 +82,14 @@ export const authGuard = {
             return h.continue
           }
 
-          request.logger.warn(
-            { path: request.path, reason: response.message },
-            'Backend access was not authorised; signing the user out'
-          )
+          logWarn({
+            journey: LOG_JOURNEY,
+            entity: LOG_ENTITY,
+            fn: 'onPreResponse',
+            message: 'BACKEND-UNAUTHORISED',
+            data: { statusCode: statusCodes.unauthorized },
+            logger: request.logger
+          })
           signOut(request)
           request.yar.flash(SIGN_IN_ERROR_FLASH_KEY, SESSION_EXPIRED_MESSAGE)
           // No takeover: yar's onPreResponse must still run to save the sign-out.

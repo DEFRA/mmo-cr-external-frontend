@@ -688,6 +688,41 @@ If you are having issues with formatting of line breaks on Windows update your g
 git config --global core.autocrlf false
 ```
 
+## Logging
+
+Significant code logs through `src/server/common/helpers/logging/trace-log.js` (`logInfo`, `logWarn`, `logDebug`,
+`logError`), which writes bracketed messages: `[JOURNEY][REFERENCE][ENTITY][JS_FUNCTION][MESSAGE][extra...]`, for example:
+
+```js
+logInfo({
+  journey: 'CATCH-SUBMISSION',
+  reference,
+  entity: 'CATCH-RECORD',
+  fn: 'submitLiveRecord',
+  message: 'SUCCESS',
+  logger: request.logger
+})
+// [CATCH-SUBMISSION][GBR-ABC123-161226-101500][CATCH-RECORD][submitLiveRecord][SUCCESS]
+```
+
+Journey, entity and message tokens are free-form literal strings chosen per function (upper-kebab-case recommended);
+there is no shared token file. The `REFERENCE` token is omitted when no reference is known. Backend calls are logged
+by `src/server/common/clients/traced-call.js` with service, method, route template, status code and duration only.
+
+Never log form fields (`request.payload`), session contents, cookies, query strings, tokens, OIDC code, state,
+nonce or claims, user ids, emails, names, addresses, vessel ids, or raw library error messages. See
+[ADR 0002](docs/adr/0002-structured-traceable-log-message-format.md); the Catch Record reference is the only
+vessel-derived value allowed in logs per [ADR 0003](docs/adr/0003-exception-log-catch-record-reference.md).
+
+Messages are made safe from CDP's log obfuscation, so they reach OpenSearch intact
+([ADR 0004](docs/adr/0004-cdp-safe-log-messages.md)):
+
+- Avoid these words in tokens and data keys: `user`, `name`, `address`, `street`, `postcode`, `pass`/`password`,
+  `card`, `registration`, `driving`, `passport` and `birth`. Sign-in and reset tokens use `credential` instead of
+  `password`.
+- Values we cannot rename are de-vowelled where CDP would mask them (`USER_CREATED` becomes `USR_CREATED`).
+- Email addresses and UK phone numbers are redacted.
+
 ## Docker
 
 ### Development image

@@ -1,6 +1,13 @@
 import { statusCodes } from '../constants/status-codes.js'
 import { config } from '#/config/config.js'
 import { t } from '#/server/common/helpers/i18n/translator.js'
+import {
+  formatLogMessage,
+  toSafeError
+} from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'REQUEST-HANDLING'
+const LOG_ENTITY = 'ERROR-PAGE'
 
 function statusCodeMessage(statusCode) {
   switch (statusCode) {
@@ -37,14 +44,21 @@ export function catchAll(request, h) {
 
   if (serverError || diagnosticClientError) {
     const level = serverError ? 'error' : 'warn'
+    // Structured fields (err, method, path, statusCode) are kept for diagnostics; the message is the traceable format.
     request.logger[level](
       {
-        err: response,
+        err: toSafeError(response),
         method: request.method,
         path: request.path,
         statusCode
       },
-      'Request failed'
+      formatLogMessage({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'catchAll',
+        message: serverError ? 'FAILURE' : 'REJECTED',
+        data: { method: request.method, statusCode }
+      })
     )
   }
 

@@ -33,10 +33,12 @@ import {
   validateArtifact,
   validateLimit
 } from './catch-recording-validation.js'
+import { tracedCall } from './traced-call.js'
 
 const DEFAULT_TIMEOUT_MS = 5000
 const DEFAULT_LIST_LIMIT = 100
 const SKIPPER_PROFILE = 'skipper'
+const LOG_SERVICE = 'CATCH-RECORDING'
 
 function buildHeaders(
   { token, tracingHeader },
@@ -73,10 +75,14 @@ function send(config, token, path, options) {
   if (options.payload !== undefined) {
     init.body = JSON.stringify(options.payload)
   }
-  return config.fetchFn(
-    `${trimTrailingSlashes(config.serviceUrl)}${path}`,
-    init
-  )
+  return tracedCall({
+    service: LOG_SERVICE,
+    fn: 'send',
+    method: options.method,
+    path,
+    call: () =>
+      config.fetchFn(`${trimTrailingSlashes(config.serviceUrl)}${path}`, init)
+  })
 }
 
 async function readResponse(response, { method, binary, vesselProfile }) {

@@ -18,6 +18,11 @@ import {
   sectionData
 } from '#/server/common/helpers/journey/catch-record-payload.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { logError, logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'CATCH-PERSISTENCE'
+const LOG_ENTITY = 'CATCH-RECORD'
+const FN = 'onPostHandler'
 
 const SECTION_ROUTES = {
   '/trip-date': 'trip',
@@ -191,8 +196,27 @@ export const catchRecordPersistence = {
       const progress = { mutationAttempted: false }
       try {
         await saveChangedSections(request, before, progress)
+        logInfo({
+          journey: LOG_JOURNEY,
+          reference: before.reference,
+          entity: LOG_ENTITY,
+          fn: FN,
+          message: 'SUCCESS',
+          data: { sections: [SECTION_ROUTES[request.route.path]].flat() },
+          logger: request.logger
+        })
       } catch (error) {
         restoreBeforeFailure(request, before, progress.mutationAttempted)
+        logError({
+          journey: LOG_JOURNEY,
+          reference: before.reference,
+          entity: LOG_ENTITY,
+          fn: FN,
+          message: 'FAILURE',
+          data: { mutationAttempted: progress.mutationAttempted },
+          error,
+          logger: request.logger
+        })
         throw toPersistenceError(error)
       }
       return h.continue
