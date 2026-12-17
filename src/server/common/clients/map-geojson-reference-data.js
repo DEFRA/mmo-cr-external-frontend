@@ -1,3 +1,6 @@
+import { tracedCall } from './traced-call.js'
+
+const LOG_SERVICE = 'REFERENCE-DATA'
 const DEFAULT_TIMEOUT_MS = 3000
 const NOT_MODIFIED_STATUS = 304
 const SERVER_ERROR_STATUS = 500
@@ -28,14 +31,20 @@ async function requestLayer({ url, bearerToken, timeoutMs, fetchFn, cached }) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    return await fetchFn(url, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/geo+json, application/json',
-        Authorization: `Bearer ${bearerToken}`,
-        ...(cached?.etag ? { 'If-None-Match': cached.etag } : {})
-      },
-      signal: controller.signal
+    return await tracedCall({
+      service: LOG_SERVICE,
+      fn: 'requestLayer',
+      path: url,
+      call: () =>
+        fetchFn(url, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/geo+json, application/json',
+            Authorization: `Bearer ${bearerToken}`,
+            ...(cached?.etag ? { 'If-None-Match': cached.etag } : {})
+          },
+          signal: controller.signal
+        })
     })
   } finally {
     clearTimeout(timeout)

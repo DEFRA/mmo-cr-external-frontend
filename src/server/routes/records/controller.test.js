@@ -402,7 +402,7 @@ describe('API-backed catch record listing', () => {
           path: '/records',
           statusCode
         },
-        'Request failed'
+        `[REQUEST-HANDLING][ERROR-PAGE][catchAll][FAILURE][{"method":"get","statusCode":${statusCode}}]`
       )
       const { err } = errorLogger.mock.calls[0][0]
       expect(err.stack).toEqual(expect.stringContaining(err.message))
@@ -433,7 +433,7 @@ describe('API-backed catch record listing', () => {
           path: '/records',
           statusCode: 403
         },
-        'Request failed'
+        '[REQUEST-HANDLING][ERROR-PAGE][catchAll][REJECTED][{"method":"get","statusCode":403}]'
       )
       const { err } = warnLogger.mock.calls[0][0]
       expect(err.message).toBe(

@@ -1,3 +1,6 @@
+import { tracedCall } from './traced-call.js'
+
+const LOG_SERVICE = 'REFERENCE-DATA'
 const SPECIES_ENDPOINT = '/api/v1/reference-data/species?view=mobile'
 const DEFAULT_TIMEOUT_MS = 3000
 const INVALID_RESPONSE_MESSAGE =
@@ -97,19 +100,27 @@ async function fetchSpeciesPage(
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   let response
   try {
-    response = await fetchFn(
-      `${serviceUrl.replace(/\/$/, '')}${SPECIES_ENDPOINT}&offset=${offset}`,
-      {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${bearerToken}`,
-          'Accept-Language': acceptLanguage,
-          ...(previousPage?.etag ? { 'If-None-Match': previousPage.etag } : {})
-        },
-        signal: controller.signal
-      }
-    )
+    response = await tracedCall({
+      service: LOG_SERVICE,
+      fn: 'fetchSpeciesPage',
+      path: SPECIES_ENDPOINT,
+      call: () =>
+        fetchFn(
+          `${serviceUrl.replace(/\/$/, '')}${SPECIES_ENDPOINT}&offset=${offset}`,
+          {
+            method: 'GET',
+            headers: {
+              Accept: 'application/json',
+              Authorization: `Bearer ${bearerToken}`,
+              'Accept-Language': acceptLanguage,
+              ...(previousPage?.etag
+                ? { 'If-None-Match': previousPage.etag }
+                : {})
+            },
+            signal: controller.signal
+          }
+        )
+    })
   } catch {
     throw new SpeciesReferenceDataError(
       'Species reference data is temporarily unavailable'

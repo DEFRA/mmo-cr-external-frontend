@@ -1,5 +1,25 @@
 import { passwordResetBase } from './entra-config.js'
-import { entraLogger as logger, post, signInFailure } from './entra-client.js'
+import { post, signInFailure } from './entra-client.js'
+import { logInfo, logWarn } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'ACCOUNT-RECOVERY'
+const LOG_ENTITY = 'ENTRA-RESET'
+const SUCCESS = 'SUCCESS'
+const POLL_COMPLETION = 'pollUntilComplete'
+
+// CDP masks the word "password" and the text after it, so reason codes are logged as "credential".
+export const cdpSafeReason = (reason) =>
+  reason?.replaceAll('password', 'credential')
+
+const trace = (log, fn, message, data, logger) =>
+  log({
+    journey: LOG_JOURNEY,
+    entity: LOG_ENTITY,
+    fn,
+    message,
+    data,
+    logger
+  })
 
 const PENDING_RESET_SESSION_KEY = 'entraPendingPasswordReset'
 const CHALLENGE_TYPES = 'oob redirect'
@@ -146,7 +166,9 @@ async function requestCode(email) {
  */
 export async function startPasswordReset(request, email) {
   discardPendingPasswordReset(request)
-  return storeChallenge(request, await requestCode(email), email)
+  const pending = storeChallenge(request, await requestCode(email), email)
+  trace(logInfo, 'startAccountReset', SUCCESS, undefined, request.logger)
+  return pending
 }
 
 /**
@@ -205,11 +227,13 @@ export async function verifyPasswordResetCode(request, code) {
       grant_type: 'oob',
       oob: code
     })
-    return savePending(request, {
+    const saved = savePending(request, {
       ...pending,
       continuationToken: verified.continuation_token,
       verified: true
     })
+    trace(logInfo, 'verifyResetCode', SUCCESS, undefined, request.logger)
+    return saved
   } catch (error) {
     const resetError = toResetError(error)
     if (resetError.reason === passwordResetFailure.invalidCode) {
@@ -227,10 +251,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 async function pollUntilComplete(continuationToken, intervalMs, remaining) {
   const attempt = MAX_POLLS - remaining + 1
   if (remaining === 0) {
-    logger.error(
-      { entra: { step: 'resetpassword:poll_completion', polls: MAX_POLLS } },
-      'Entra did not confirm the password reset in time'
-    )
+    trace(logWarn, POLL_COMPLETION, 'POLL-TIMEOUT', { polls: MAX_POLLS })
     throw new PasswordResetError(passwordResetFailure.notConfirmed, {
       errorCode: 'poll_timeout'
     })
@@ -244,10 +265,7 @@ async function pollUntilComplete(continuationToken, intervalMs, remaining) {
     return
   }
   if (result.status === 'failed') {
-    logger.warn(
-      { entra: { step: 'resetpassword:poll_completion', polls: attempt } },
-      'Entra reported the new password could not be saved'
-    )
+    trace(logWarn, POLL_COMPLETION, 'CREDENTIAL-NOT-SAVED', { polls: attempt })
     // Entra accepts the new password again with this token.
     throw new PasswordResetError(passwordResetFailure.passwordNotSaved, {
       errorCode: 'reset_failed',
@@ -277,8 +295,16 @@ export async function setNewPassword(request, newPassword) {
     )
     await pollUntilComplete(submitted.continuation_token, intervalMs, MAX_POLLS)
     discardPendingPasswordReset(request)
+    trace(logInfo, 'setNewCredential', SUCCESS, undefined, request.logger)
   } catch (error) {
     const resetError = toResetError(error)
+    trace(
+      logWarn,
+      'setNewCredential',
+      'FAILURE',
+      { reason: cdpSafeReason(resetError.reason) },
+      request.logger
+    )
     if (resetError.continuationToken) {
       savePending(request, {
         ...pending,

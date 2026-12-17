@@ -1,3 +1,6 @@
+import { tracedCall } from './traced-call.js'
+
+const LOG_SERVICE = 'REFERENCE-DATA'
 const COLLECTION_PATH = '/api/v1/reference-data/map/statistical-areas'
 const DEFAULT_TIMEOUT_MS = 3000
 const NOT_MODIFIED_STATUS = 304
@@ -56,14 +59,20 @@ async function requestReferenceData(config, path, etag) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    return await fetchFn(`${serviceUrl.replace(/\/$/, '')}${path}`, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/geo+json, application/json',
-        Authorization: `Bearer ${bearerToken}`,
-        ...(etag ? { 'If-None-Match': etag } : {})
-      },
-      signal: controller.signal
+    return await tracedCall({
+      service: LOG_SERVICE,
+      fn: 'requestReferenceData',
+      path,
+      call: () =>
+        fetchFn(`${serviceUrl.replace(/\/$/, '')}${path}`, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/geo+json, application/json',
+            Authorization: `Bearer ${bearerToken}`,
+            ...(etag ? { 'If-None-Match': etag } : {})
+          },
+          signal: controller.signal
+        })
     })
   } catch {
     throw new MapStatisticalAreasReferenceDataError(

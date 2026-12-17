@@ -39,7 +39,8 @@ describe('#post', () => {
         refresh_token: 'secret-refresh',
         id_token: 'secret-id',
         status: 'in_progress',
-        poll_interval: 2
+        poll_interval: 2,
+        challenge_target_label: 'j***@example.com'
       })
     )
 
@@ -49,11 +50,14 @@ describe('#post', () => {
       { base: RESET_BASE, stepPrefix: 'resetpassword:' }
     )
 
-    const successCall = entraLogger.info.mock.calls.find(
-      ([, message]) => message === 'Entra resetpassword:submit succeeded'
+    const successCall = entraLogger.info.mock.calls.find(([, message]) =>
+      message.includes('[RESPONSE-RECEIVED]')
     )
     const [logged, message] = successCall
-    expect(message).toBe('Entra resetpassword:submit succeeded')
+    expect(message).toMatch(
+      /^\[AUTHENTICATION\]\[ENTRA\]\[post\]\[RESPONSE-RECEIVED\]\[\{"step":"resetcredential:submit","status":200,"durationMs":\d+\}\]$/
+    )
+    expect(message).not.toContain(RESET_BASE)
     expect(logged.entra).toMatchObject({
       step: 'resetpassword:submit',
       url: `${RESET_BASE}submit`,
@@ -64,11 +68,14 @@ describe('#post', () => {
         access_token: '[redacted]',
         refresh_token: '[redacted]',
         id_token: '[redacted]',
+        challenge_target_label: '[redacted]',
         status: 'in_progress',
         poll_interval: 2
       }
     })
-    expect(JSON.stringify(logged)).not.toMatch(/secret|Secret-Password-1/)
+    expect(JSON.stringify(logged)).not.toMatch(
+      /secret|Secret-Password-1|example\.com/
+    )
   })
 
   test('Logs Entra error details as a warning', async () => {
@@ -91,7 +98,9 @@ describe('#post', () => {
     ).rejects.toMatchObject({ subError: 'password_too_weak' })
 
     const [[logged, message]] = entraLogger.warn.mock.calls
-    expect(message).toBe('Entra resetpassword:submit returned invalid_grant')
+    expect(message).toBe(
+      '[AUTHENTICATION][ENTRA][post][RESPONSE-ERROR][{"step":"resetcredential:submit","status":400,"error":"invalid_grant","suberror":"credential_too_weak"}]'
+    )
     expect(logged.entra).toMatchObject({ status: 400, response: error })
   })
 
@@ -119,6 +128,10 @@ describe('#post', () => {
       ([logged]) => logged.entra?.event === 'network_error'
     )
     expect(networkCall).toBeDefined()
+    expect(networkCall[1]).toBe(
+      '[AUTHENTICATION][ENTRA][post][NETWORK-ERROR][{"step":"initiate","causeCode":"ECONNREFUSED"}]'
+    )
+    expect(networkCall[1]).not.toContain('Connection refused')
     expect(networkCall[0].entra).toMatchObject({
       step: 'initiate',
       event: 'network_error',
@@ -220,7 +233,9 @@ describe('#post', () => {
     const [, init] = mockUndiciFetch.mock.calls[0]
     expect(init.dispatcher).toEqual({ isProxyAgent: true })
     const startedCall = entraLogger.info.mock.calls.find(
-      ([, message]) => message === 'Entra challenge request started'
+      ([, message]) =>
+        message ===
+        '[AUTHENTICATION][ENTRA][post][REQUEST-STARTED][{"step":"challenge"}]'
     )
     expect(startedCall[0].entra).toMatchObject({
       proxyConfigured: true,
@@ -259,7 +274,7 @@ describe('#post', () => {
 
     const unexpectedCall = entraLogger.error.mock.calls.find(
       ([, message]) =>
-        message === 'Entra initiate returned an unexpected response'
+        message === '[AUTHENTICATION][ENTRA][post][UNEXPECTED-RESPONSE]'
     )
     expect(unexpectedCall).toBeDefined()
   })

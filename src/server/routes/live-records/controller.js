@@ -26,6 +26,22 @@ import { localizeSummarySections } from '#/server/common/helpers/records/localiz
 import { getSignedInAccount } from '#/server/common/helpers/auth/session.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { isPositiveInteger } from '#/server/common/clients/catch-recording-validation.js'
+import { logError, logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'CATCH-SUBMISSION'
+const LOG_ENTITY = 'CATCH-RECORD'
+const SUCCESS = 'SUCCESS'
+
+const trace = (request, fn, message, { reference, data } = {}) =>
+  logInfo({
+    journey: LOG_JOURNEY,
+    reference,
+    entity: LOG_ENTITY,
+    fn,
+    message,
+    data,
+    logger: request.logger
+  })
 
 const RECORD_LIST_LIMIT = 100
 const BACK_LINK_TEXT_KEY = 'header.back'
@@ -168,6 +184,7 @@ async function deleteRecordAction(request, h, client, input) {
     request.yar.set('journey', {})
   }
   request.yar.clear('recordAction')
+  trace(request, 'deleteRecordAction', SUCCESS)
   return h.redirect('/records').code(statusCodes.seeOther)
 }
 
@@ -177,6 +194,9 @@ async function completeRecordAction(request, h, client, input, record) {
   }
   await client.completeRecord(input)
   request.yar.clear('recordAction')
+  trace(request, 'completeRecordAction', SUCCESS, {
+    reference: record.catchRecordReference
+  })
   return h
     .redirect(`/records/${encodeURIComponent(input.catchRecordId)}`)
     .code(statusCodes.seeOther)
@@ -199,6 +219,10 @@ async function openRecordJourney(request, h, client, input, record) {
   }
   request.yar.set('journey', journey)
   request.yar.clear('recordAction')
+  trace(request, 'openRecordJourney', SUCCESS, {
+    reference: record.catchRecordReference,
+    data: { action: request.params.action }
+  })
   return h
     .redirect(editing ? '/trip-date' : resumeDraftPath(request))
     .code(statusCodes.seeOther)
@@ -252,6 +276,9 @@ export async function downloadArtifact(request, h) {
     submissionNumber,
     correlationId
   })
+  trace(request, 'downloadArtifact', SUCCESS, {
+    data: { artifactType, submissionNumber }
+  })
   const filename = artifact.filename?.endsWith(`.${artifactType}`)
     ? artifact.filename
     : `catch-record-${submissionNumber}.${artifactType}`
@@ -283,11 +310,29 @@ export async function submitLiveRecord(request, h) {
   const { client, correlationId } = catchRecordService(request)
   await saveReviewedRecord(request, client, correlationId)
   const reviewed = getJourneyState(request)
-  const saved = await client.submitRecord({
-    catchRecordId: state.catchRecordId,
-    version: reviewed.submissionVersion,
-    idempotencyKey: state.submissionKey,
-    correlationId
+  let saved
+  try {
+    saved = await client.submitRecord({
+      catchRecordId: state.catchRecordId,
+      version: reviewed.submissionVersion,
+      idempotencyKey: state.submissionKey,
+      correlationId
+    })
+  } catch (error) {
+    logError({
+      journey: LOG_JOURNEY,
+      reference: state.reference,
+      entity: LOG_ENTITY,
+      fn: 'submitLiveRecord',
+      message: 'FAILURE',
+      error,
+      logger: request.logger
+    })
+    throw error
+  }
+  trace(request, 'submitLiveRecord', SUCCESS, {
+    reference: saved.catchRecordReference ?? state.reference,
+    data: { version: saved.version }
   })
   setJourneyState(request, {
     version: saved.version,
@@ -348,6 +393,10 @@ async function saveReviewedRecord(request, client, correlationId) {
     setJourneyState(request, { catchRecordReloadRequired: true })
     throw error
   }
+  trace(request, 'saveReviewedRecord', SUCCESS, {
+    reference: state.reference,
+    data: { version: saved.version }
+  })
   setJourneyState(request, {
     version: saved.version,
     submissionVersion: saved.version,

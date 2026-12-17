@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getJourneyState, setJourneyState } from './navigation.js'
 import { catchRecordService, liveCatchRecords } from './catch-record-service.js'
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
 
 export function prepareDraftCreation(request) {
   const state = getJourneyState(request)
@@ -36,6 +37,14 @@ export async function ensureCatchRecordDraft(request, vessel) {
     catchRecordId: draft.id,
     reference: draft.catchRecordReference,
     version: draft.version
+  })
+  logInfo({
+    journey: 'CATCH-DRAFT',
+    reference: draft.catchRecordReference,
+    entity: 'CATCH-RECORD',
+    fn: 'ensureCatchRecordDraft',
+    message: 'DRAFT-CREATED',
+    logger: request.logger
   })
   return true
 }

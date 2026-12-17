@@ -1,3 +1,6 @@
+import { tracedCall } from './traced-call.js'
+
+const LOG_SERVICE = 'REFERENCE-DATA'
 const VESSELS_PATH = '/api/v1/reference-data/vessels'
 const DEFAULT_TIMEOUT_MS = 3000
 const INVALID_RESPONSE_MESSAGE =
@@ -74,14 +77,20 @@ async function requestVesselData(
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    return await fetchFn(`${serviceUrl.replace(/\/$/, '')}${path}`, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${bearerToken}`,
-        ...(etag ? { 'If-None-Match': etag } : {})
-      },
-      signal: controller.signal
+    return await tracedCall({
+      service: LOG_SERVICE,
+      fn: 'requestVesselData',
+      path,
+      call: () =>
+        fetchFn(`${serviceUrl.replace(/\/$/, '')}${path}`, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${bearerToken}`,
+            ...(etag ? { 'If-None-Match': etag } : {})
+          },
+          signal: controller.signal
+        })
     })
   } catch {
     throw new VesselsReferenceDataError(

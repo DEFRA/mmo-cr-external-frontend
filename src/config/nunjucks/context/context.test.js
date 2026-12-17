@@ -145,7 +145,10 @@ describe('context and cache', () => {
 
       test('Should log that the Vite Manifest file is not available', () => {
         expect(mockLoggerError).toHaveBeenCalledWith(
-          'Vite manifest.json not found'
+          { err: expect.any(Error) },
+          expect.stringMatching(
+            /^\[SERVICE-LIFECYCLE\]\[ASSET-MANIFEST\]\[context\]\[FAILURE\].*manifest\.json/
+          )
         )
       })
     })

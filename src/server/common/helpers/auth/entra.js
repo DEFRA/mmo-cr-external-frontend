@@ -7,12 +7,12 @@ import {
   isBrowserFallbackEnabled,
   tokenScope
 } from './entra-config.js'
+import { EntraSignInError, post, signInFailure } from './entra-client.js'
 import {
-  EntraSignInError,
-  entraLogger as logger,
-  post,
-  signInFailure
-} from './entra-client.js'
+  logDebug,
+  logInfo,
+  logWarn
+} from '#/server/common/helpers/logging/trace-log.js'
 
 export {
   CALLBACK_PATH,
@@ -22,6 +22,10 @@ export {
 } from './entra-config.js'
 export { EntraSignInError, signInFailure } from './entra-client.js'
 
+const LOG_JOURNEY = 'SIGN-IN'
+const LOG_ENTITY = 'ENTRA-SESSION'
+const SUCCESS = 'SUCCESS'
+const FAILURE = 'FAILURE'
 const CHALLENGE_TYPES = 'oob password redirect'
 const PENDING_SIGN_IN_SESSION_KEY = 'entraPendingSignIn'
 const PENDING_BROWSER_SIGN_IN_SESSION_KEY = 'entraPendingBrowserSignIn'
@@ -32,6 +36,16 @@ const ACCESS_TOKEN_REFRESH_MARGIN_MS = 60 * 1000
 const CLOCK_SKEW_SECONDS = 300
 const MAX_LOGGED_ERROR_LENGTH = 64
 const RANDOM_BYTES = 32
+
+const trace = (log, fn, message, data, logger) =>
+  log({
+    journey: LOG_JOURNEY,
+    entity: LOG_ENTITY,
+    fn,
+    message,
+    data,
+    logger
+  })
 
 function decodeJwtPayload(token) {
   try {
@@ -79,38 +93,16 @@ function accountFromTokenResponse(tokens, { email, nonce } = {}) {
   const problem = idTokenProblem(claims, { nonce })
 
   if (problem) {
-    logger.warn(
-      {
-        entra: {
-          step: 'id_token_validation',
-          problem,
-          expectedAudience: entraSettings().clientId,
-          audience: claims?.aud,
-          expectedTenantId: entraSettings().tenantId,
-          tenantId: claims?.tid,
-          issuer: claims?.iss,
-          expiresAt: claims?.exp,
-          claimNames: claims ? Object.keys(claims) : []
-        }
-      },
-      `Entra ID token rejected: ${problem}`
-    )
+    trace(logWarn, 'accountFromTokenResponse', 'ID-TOKEN-REJECTED', {
+      problem
+    })
     throw new EntraSignInError(signInFailure.unavailable, {
       error: 'invalid_id_token',
       suberror: problem
     })
   }
 
-  logger.info(
-    {
-      entra: {
-        step: 'id_token_validation',
-        claimNames: Object.keys(claims),
-        hasEmailClaim: Boolean(claims.email)
-      }
-    },
-    'Entra ID token accepted'
-  )
+  trace(logDebug, 'accountFromTokenResponse', 'ID-TOKEN-ACCEPTED')
 
   // External ID tokens carry no email claim unless configured, so the address the user signed in with is kept.
   return {
@@ -185,10 +177,24 @@ export async function signInWithPassword(request, email, password) {
 
   if (challenge.challenge_type === 'oob') {
     storeCodeChallenge(request, challenge, email)
+    trace(
+      logInfo,
+      'signInWithCredentials',
+      'CODE-REQUIRED',
+      undefined,
+      request.logger
+    )
     return { codeRequired: true }
   }
 
   if (challenge.challenge_type !== 'password') {
+    trace(
+      logWarn,
+      'signInWithCredentials',
+      'CHALLENGE-REJECTED',
+      undefined,
+      request.logger
+    )
     throw new EntraSignInError(signInFailure.browserRequired, {
       error: 'unexpected_challenge'
     })
@@ -201,18 +207,34 @@ export async function signInWithPassword(request, email, password) {
     scope: tokenScope()
   })
 
-  return signInResult(tokens, { email })
+  const result = signInResult(tokens, { email })
+  trace(logInfo, 'signInWithCredentials', SUCCESS, undefined, request.logger)
+  return result
 }
 
 /** Completes a sign-in that needed an emailed one-time code. */
 export async function submitSignInCode(request, code) {
   const pending = getPendingSignIn(request)
   if (!pending?.continuationToken) {
+    trace(
+      logWarn,
+      'submitSignInCode',
+      'NO-PENDING-SIGN-IN',
+      undefined,
+      request.logger
+    )
     throw new EntraSignInError(signInFailure.expired)
   }
 
   if (pending.attempts >= MAX_CODE_ATTEMPTS) {
     discardPendingSignIn(request)
+    trace(
+      logWarn,
+      'submitSignInCode',
+      'TOO-MANY-CODE-ATTEMPTS',
+      undefined,
+      request.logger
+    )
     throw new EntraSignInError(signInFailure.tooManyCodeAttempts)
   }
 
@@ -224,7 +246,9 @@ export async function submitSignInCode(request, code) {
       scope: tokenScope()
     })
     discardPendingSignIn(request)
-    return signInResult(tokens, { email: pending.email })
+    const result = signInResult(tokens, { email: pending.email })
+    trace(logInfo, 'submitSignInCode', SUCCESS, undefined, request.logger)
+    return result
   } catch (error) {
     // A wrong code can be retried with the same continuation token; anything else ends the attempt.
     if (error.reason === signInFailure.invalidCode) {
@@ -235,6 +259,13 @@ export async function submitSignInCode(request, code) {
     } else {
       discardPendingSignIn(request)
     }
+    trace(
+      logWarn,
+      'submitSignInCode',
+      FAILURE,
+      { reason: error.reason },
+      request.logger
+    )
     throw error
   }
 }
@@ -257,8 +288,16 @@ export async function resendSignInCode(request) {
       })
     }
     storeCodeChallenge(request, challenge, pending.email)
+    trace(logInfo, 'resendSignInCode', SUCCESS, undefined, request.logger)
   } catch (error) {
     discardPendingSignIn(request)
+    trace(
+      logWarn,
+      'resendSignInCode',
+      FAILURE,
+      { reason: error.reason },
+      request.logger
+    )
     throw error
   }
 }
@@ -275,6 +314,13 @@ function pkcePair() {
  */
 export function createBrowserSignInUrl(request, loginHint) {
   if (!isBrowserFallbackEnabled()) {
+    trace(
+      logWarn,
+      'createBrowserSignInUrl',
+      'FALLBACK-DISABLED',
+      undefined,
+      request.logger
+    )
     throw new EntraSignInError(signInFailure.unsupported, {
       error: 'browser_fallback_disabled'
     })
@@ -307,6 +353,7 @@ export function createBrowserSignInUrl(request, loginHint) {
     ...(loginHint && { login_hint: loginHint })
   }).toString()
 
+  trace(logInfo, 'createBrowserSignInUrl', SUCCESS, undefined, request.logger)
   return url.toString()
 }
 
@@ -320,6 +367,13 @@ function consumePendingBrowserSignIn(request, state) {
     state !== pending.state ||
     Date.now() - pending.createdAt > BROWSER_SIGN_IN_MAX_AGE_MS
   ) {
+    trace(
+      logWarn,
+      'consumePendingBrowserSignIn',
+      'STATE-REJECTED',
+      undefined,
+      request.logger
+    )
     throw new EntraSignInError(signInFailure.expired, {
       error: 'invalid_state'
     })
@@ -355,7 +409,12 @@ export async function completeBrowserSignIn(request, query) {
     scope: tokenScope()
   })
 
-  return signInResult(tokens, { email: pending.email, nonce: pending.nonce })
+  const result = signInResult(tokens, {
+    email: pending.email,
+    nonce: pending.nonce
+  })
+  trace(logInfo, 'completeBrowserSignIn', SUCCESS, undefined, request.logger)
+  return result
 }
 
 /** Entra sign-out URL for sessions that went through the browser fallback, or null. */
@@ -406,9 +465,23 @@ export async function getAccessToken(request) {
       refreshToken: tokens.refresh_token ?? stored.refreshToken
     }
     request.yar.set(API_TOKENS_SESSION_KEY, refreshed)
+    trace(
+      logDebug,
+      'getAccessToken',
+      'TOKEN-REFRESHED',
+      undefined,
+      request.logger
+    )
     return refreshed.accessToken
   } catch {
     request.yar.clear(API_TOKENS_SESSION_KEY)
+    trace(
+      logWarn,
+      'getAccessToken',
+      'TOKEN-REFRESH-FAILED',
+      undefined,
+      request.logger
+    )
     return null
   }
 }

@@ -1,3 +1,9 @@
+import { logInfo } from '#/server/common/helpers/logging/trace-log.js'
+
+const LOG_JOURNEY = 'SESSION'
+const LOG_ENTITY = 'SIGNED-IN-SESSION'
+const SUCCESS = 'SUCCESS'
+
 // Signed-in state backed by the server-side @hapi/yar session cache. Only the
 // signed-in flag, sign-in time and basic account details are stored here.
 const SIGNED_IN_SESSION_KEY = 'signedIn'
@@ -27,6 +33,14 @@ export function signIn(request, account, method = 'native') {
   })
   request.yar.set(SIGNED_IN_SESSION_KEY, true)
   request.yar.set(SIGNED_IN_AT_SESSION_KEY, Date.now())
+  logInfo({
+    journey: LOG_JOURNEY,
+    entity: LOG_ENTITY,
+    fn: 'signIn',
+    message: SUCCESS,
+    data: { method },
+    logger: request.logger
+  })
 }
 
 export function getSignedInAccount(request) {
@@ -41,4 +55,11 @@ export function isSessionExpired(request, maxAgeMs, now = Date.now()) {
 // Clears the signed-in flag and the in-progress catch-record journey state.
 export function signOut(request) {
   request.yar.reset()
+  logInfo({
+    journey: LOG_JOURNEY,
+    entity: LOG_ENTITY,
+    fn: 'signOut',
+    message: SUCCESS,
+    logger: request.logger
+  })
 }

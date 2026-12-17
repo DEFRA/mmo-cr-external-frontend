@@ -1,5 +1,11 @@
 import { config } from '#/config/config.js'
-import { assertAuthenticationConfiguration, getAccessToken } from './entra.js'
+import {
+  assertAuthenticationConfiguration,
+  createBrowserSignInUrl,
+  getAccessToken,
+  resendSignInCode,
+  submitSignInCode
+} from './entra.js'
 
 describe('#assertAuthenticationConfiguration', () => {
   let originalAuthentication
@@ -213,5 +219,62 @@ describe('#getAccessToken', () => {
         fakeRequest({ accessToken: 'token', expiresAt: Date.now() + 3600000 })
       )
     ).toBeNull()
+  })
+})
+
+describe('sign-in failure logging', () => {
+  function requestWith(pending) {
+    return {
+      yar: {
+        get: () => pending,
+        set: vi.fn(),
+        clear: vi.fn()
+      },
+      logger: { warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() }
+    }
+  }
+
+  test('Should log a warning when a code is submitted without a pending sign-in', async () => {
+    const request = requestWith(null)
+
+    await expect(submitSignInCode(request, '123456')).rejects.toMatchObject({
+      reason: 'expired'
+    })
+
+    expect(request.logger.warn).toHaveBeenCalledExactlyOnceWith(
+      '[SIGN-IN][ENTRA-SESSION][submitSignInCode][NO-PENDING-SIGN-IN]'
+    )
+  })
+
+  test('Should log a warning, without the cause message, when a resend fails', async () => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = vi.fn(async () =>
+      Response.json({ challenge_type: 'password' })
+    )
+    const request = requestWith({ continuationToken: 'ct', email: 'a@b.test' })
+
+    await expect(resendSignInCode(request)).rejects.toMatchObject({
+      reason: 'browser_required'
+    })
+    globalThis.fetch = originalFetch
+
+    expect(request.logger.warn).toHaveBeenCalledWith(
+      '[SIGN-IN][ENTRA-SESSION][resendSignInCode][FAILURE][{"reason":"browser_required"}]'
+    )
+    expect(JSON.stringify(request.logger.warn.mock.calls)).not.toContain(
+      'a@b.test'
+    )
+  })
+
+  test('Should log a warning when the browser fallback is disabled', () => {
+    const request = requestWith(null)
+
+    expect(() => createBrowserSignInUrl(request, 'a@b.test')).toThrow(
+      'Entra sign-in failed: unsupported'
+    )
+
+    expect(request.logger.warn).toHaveBeenCalledExactlyOnceWith(
+      '[SIGN-IN][ENTRA-SESSION][createBrowserSignInUrl][FALLBACK-DISABLED]'
+    )
   })
 })

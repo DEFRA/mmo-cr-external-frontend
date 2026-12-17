@@ -2,7 +2,7 @@ import path from 'node:path'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { createLogger } from '#/server/common/helpers/logging/logger.js'
+import { logWarn } from '#/server/common/helpers/logging/trace-log.js'
 import { currentLanguage } from './language-context.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -146,7 +146,13 @@ export function interpolate(text, params = {}) {
 function reportMissingKey(key) {
   if (!reportedMissingKeys.has(key)) {
     reportedMissingKeys.add(key)
-    createLogger().warn({ translationKey: key }, 'Missing translation key')
+    logWarn({
+      journey: 'TRANSLATION',
+      entity: 'MESSAGE-CATALOGUE',
+      fn: 'reportMissingKey',
+      message: 'MISSING-KEY',
+      data: { translationKey: key }
+    })
   }
 }
 
