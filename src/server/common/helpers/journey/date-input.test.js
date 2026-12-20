@@ -1,7 +1,8 @@
 import {
   validateDateInput,
   formatIsoDate,
-  addDaysToIsoDate
+  addDaysToIsoDate,
+  todayIsoDate
 } from './date-input.js'
 
 const departureOptions = {
@@ -125,6 +126,100 @@ describe('#validateDateInput', () => {
     )
     expect(result.fieldErrors).toEqual({ day: false, month: false, year: true })
   })
+
+  test.each([
+    ['only spaces', '  '],
+    ['null', null]
+  ])('Should treat a day that is %s as missing', (_case, day) => {
+    const result = validateDateInput(
+      { day, month: '3', year: '2025' },
+      'tripDepartureDate',
+      departureOptions
+    )
+
+    expect(result.isValid).toBe(false)
+    expect(result.errorMessage).toBe(
+      'Date you left for your trip must include a day'
+    )
+    expect(result.fieldErrors).toEqual({ day: true, month: false, year: false })
+  })
+
+  test('Should use the custom message for the combination of missing parts', () => {
+    const result = validateDateInput(
+      { day: '', month: '', year: '2025' },
+      'tripDepartureDate',
+      {
+        ...departureOptions,
+        missingMessages: { dayMonth: 'Enter the day and month you left' }
+      }
+    )
+
+    expect(result.errorMessage).toBe('Enter the day and month you left')
+  })
+
+  test('Should accept parts with surrounding spaces', () => {
+    const result = validateDateInput(
+      { day: ' 24 ', month: ' 7 ', year: ' 2025 ' },
+      'tripDepartureDate',
+      departureOptions
+    )
+
+    expect(result).toEqual({ isValid: true, isoDate: '2025-07-24' })
+  })
+
+  test.each([
+    [
+      'day with trailing letters',
+      { day: '12abc', month: '3', year: '2025' },
+      { day: true, month: false, year: false }
+    ],
+    [
+      'day with leading letters',
+      { day: 'a12', month: '3', year: '2025' },
+      { day: true, month: false, year: false }
+    ],
+    [
+      'month with trailing letters',
+      { day: '12', month: '3x', year: '2025' },
+      { day: false, month: true, year: false }
+    ],
+    [
+      'year with trailing letters',
+      { day: '12', month: '3', year: '2025x' },
+      { day: false, month: false, year: true }
+    ],
+    [
+      'year with leading letters',
+      { day: '12', month: '3', year: 'x2025' },
+      { day: false, month: false, year: true }
+    ]
+  ])('Should reject a %s', (_case, parts, fieldErrors) => {
+    const result = validateDateInput(
+      parts,
+      'tripDepartureDate',
+      departureOptions
+    )
+
+    expect(result.isValid).toBe(false)
+    expect(result.errorMessage).toBe(
+      'Enter a date in the correct format, for example 31 3 2019'
+    )
+    expect(result.fieldErrors).toEqual(fieldErrors)
+  })
+
+  test.each([
+    ['not in the correct format', { day: 'aa', month: '3', year: '2025' }],
+    ['not a real date', { day: '31', month: '2', year: '2025' }]
+  ])(
+    'Should default to the real date message when a date is %s',
+    (_case, parts) => {
+      const { formatMessage, ...options } = departureOptions
+
+      expect(
+        validateDateInput(parts, 'tripDepartureDate', options).errorMessage
+      ).toBe('Date must be a real date')
+    }
+  )
 
   test('Should reject a year that is not exactly 4 digits', () => {
     const result = validateDateInput(
@@ -431,5 +526,18 @@ describe('#addDaysToIsoDate', () => {
 describe('#formatIsoDate', () => {
   test('Should format an ISO date as "D Month YYYY"', () => {
     expect(formatIsoDate('2025-07-24')).toBe('24 July 2025')
+  })
+})
+
+describe('#todayIsoDate', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('Should return the current UTC date as YYYY-MM-DD', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-03-05T23:30:00Z'))
+
+    expect(todayIsoDate()).toBe('2026-03-05')
   })
 })

@@ -51,26 +51,39 @@ Supporting changes:
 - Stryker is a dev dependency only. It adds 4 moderate `npm audit` advisories (through `minimatch`) and no
   critical ones, so `npm run security-audit` still passes.
 
-## Scope and baseline
+## Scope and results
 
-The proof of concept mutates five files that already have 92–100% line coverage:
+The proof of concept mutates five files that already had high line coverage. The first run was the
+baseline; the second followed new unit tests for the survivors that mattered.
 
-| File                                                 | Mutation score | Survived + no coverage |
-| ---------------------------------------------------- | -------------- | ---------------------- |
-| `src/server/common/helpers/records/status-display.js` | 100%           | 0                      |
-| `src/server/common/helpers/auth/session.js`          | 95.45%         | 2                      |
-| `src/server/routes/trip-date/controller.js`          | 91.89%         | 3                      |
-| `src/server/common/helpers/journey/date-input.js`    | 88.84%         | 25                     |
-| `src/server/common/helpers/journey/favourite-ports.js` | 75.51%       | 12                     |
-| **All**                                              | **89.78%**     | **42 of 411**          |
+| File                                                   | Line coverage | Mutation score before | After       |
+| ------------------------------------------------------ | ------------- | --------------------- | ----------- |
+| `src/server/common/helpers/records/status-display.js`  | 100%          | 100%                  | 100%        |
+| `src/server/common/helpers/auth/session.js`            | 100%          | 95.45%                | 95.45%      |
+| `src/server/routes/trip-date/controller.js`            | 100%          | 91.89%                | 91.89%      |
+| `src/server/common/helpers/journey/date-input.js`      | 98.5%         | 88.84%                | 93.30%      |
+| `src/server/common/helpers/journey/favourite-ports.js` | 100%          | 75.51%                | **100%**    |
+| **All (411 mutants)**                                  |               | **89.78%**            | **95.13%**  |
 
-What the survivors showed, despite high coverage:
+`favourite-ports.js` had 100% line coverage and still let 12 mutants survive: the rule "with no previous
+trip port and exactly one favourite, offer that favourite" could be inverted (`&&` to `||`, the condition
+forced `true` or `false`) without any test failing, because only route tests ran it. Direct tests in
+`favourite-ports.previous-port.test.js` now kill all of them.
 
-- `date-input.js`: removing `^` or `$` from the whole-number check `/^-?\d+$/` passes every test, so input
-  such as `12abc` is never tested. The month range check (1 to 12) is never reached by a test.
-- `favourite-ports.js`: the rule "with no previous trip port and exactly one favourite, confirm that
-  favourite" can be inverted (`&&` to `||`, the condition forced `true` or `false`) without a test failing.
-- `session.js` and `trip-date/controller.js`: only log fields and display text survive. These are low value.
+`date-input.js` had survivors for input such as `12abc`, `x2025`, a day of only spaces or `null`, the
+combined "day and month" message and the default "real date" message. Those are now tested in
+`date-input.test.js`. The 15 that remain can't be killed by any test:
+
+- Dead code: the month 1–12 check in `isValidCalendarDate` (lines 42–43) is never reached, because
+  `checkRealDate` rejects an invalid month before calling it.
+- Redundant checks: the year and month comparisons (lines 49–51). Comparing the day alone rejects every
+  date that rolled over.
+- Equivalent mutants: the `^` anchor in `isNumeric` (a non-number still fails later as `NaN`), the year
+  zero-padding (years are always 4 digits) and the `join('')` separator (at most two parts are named).
+
+`session.js` and `trip-date/controller.js` only have log-field and display-text survivors, which are low value.
+
+The incremental re-run took about 2 minutes, compared with 7 for the first full run.
 
 ## Using the results
 
