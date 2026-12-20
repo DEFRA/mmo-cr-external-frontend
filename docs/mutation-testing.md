@@ -30,6 +30,21 @@ whose source or tests changed (`reports/mutation/stryker-incremental.json`). Del
 In GitHub, run the **Mutation Testing** workflow from the Actions tab (optionally with a `mutate` glob). It
 uploads the HTML report as the `mutation-report` artifact. It is not part of PR checks.
 
+## Demo
+
+- `npm run demo:mutation` walks through four hand-made mutants, step by step: plant one bug, run the related
+  tests, see whether they catch it, undo it. Add `-- --stryker` to finish with Stryker doing the same for
+  `favourite-ports.js`, before (75.51%) and after (100%) the new tests. `DEMO_AUTO=1` skips the pauses.
+- [mutation-testing-explorer.html](./mutation-testing-explorer.html) is an animated walkthrough of the same
+  exercises: open it in a browser, pick an exercise and press Play.
+
+| Exercise | Planted bug                                    | Result with the original tests | Lesson                                  |
+| -------- | ---------------------------------------------- | ------------------------------ | --------------------------------------- |
+| 1a / 1b  | `&&` → `\|\|` in the favourite-port rule         | Survived (875 tests pass)      | 100% coverage, no check; the new test kills it |
+| 2        | `MONTHS_IN_YEAR` 12 → 11                       | Killed (31 December test)      | Boundary tests with exact values work   |
+| 3        | `return false` → `true` in an unreachable line | No coverage                    | Dead code: delete it                    |
+| 4        | `^` removed from the number regex              | Survived                       | Equivalent mutant: accept it            |
+
 ## Configuration
 
 [`stryker.config.mjs`](../stryker.config.mjs):

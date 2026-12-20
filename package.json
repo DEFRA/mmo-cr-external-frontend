@@ -24,6 +24,7 @@
     "test": "AWS_EMF_ENVIRONMENT=Local TZ=UTC vitest run --coverage",
     "test:watch": "AWS_EMF_ENVIRONMENT=Local TZ=UTC vitest",
     "test:mutation": "STRYKER_RUN=1 AWS_EMF_ENVIRONMENT=Local TZ=UTC stryker run",
+    "demo:mutation": "bash scripts/mutation-demo.sh",
     "security-audit": "npm audit --audit-level=critical",
     "server:watch": "nodemon --inspect=0.0.0.0 --ext js,json --legacy-watch --watch ./src/server --watch ./src/config --env-file-if-exists=.env ./src",
     "server:debug": "nodemon --inspect-brk=0.0.0.0 --ext js,json --legacy-watch --watch ./src/server --watch ./src/config --env-file-if-exists=.env ./src",

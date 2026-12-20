@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MMO Catch Recording — Mutation testing explorer</title>
+<style>
+:root{
+  --bg:#0b1020;--panel:#121a2f;--panel2:#18223d;--text:#e6ebf5;--muted:#9aa7c4;--line:#2a3658;
+  --accent:#4f8cff;--res:#34d399;--self:#f472b6;--warn:#fbbf24;--focus:#ffdd00;
+  --c-person:#94a3b8;--c-test:#fbbf24;--kill:#34d399;--survive:#f87171;--nocov:#fbbf24;--c-client:#6366f1;--c-edge:#14b8a6;--c-service:#3b82f6;--c-mock:#f59e0b;--c-external:#a855f7;--c-data:#22c55e;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+a{color:#9cc2ff}
+header{padding:16px 24px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:18px;margin:0}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.flows{display:flex;flex-wrap:wrap;gap:8px}
+.pill{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,.node:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px;padding:16px 24px}
+@media (max-width:1150px){main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px}
+svg{width:100%;height:auto;display:block}
+.controls{display:flex;gap:8px;align-items:center;padding:8px;flex-wrap:wrap}
+.btn,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;font-size:13px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.counter{color:var(--muted);font-size:13px;margin-left:auto}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);padding:4px 10px 10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.ln{width:22px;height:0;border-top:3px solid;display:inline-block}
+aside{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-size:12px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.now-route{font-size:12px;color:var(--muted);margin-bottom:4px}
+.now-title{font-size:16px;font-weight:600;margin:0 0 8px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:var(--panel2);border-radius:8px;padding:8px 10px;white-space:pre-wrap;word-break:break-word;margin:0 0 8px}
+.detail{font-size:13.5px;line-height:1.5;margin:0 0 8px}
+.verify{font-size:13px;color:var(--warn);margin:0}
+.flow-desc{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 10px}
+ol.steps{list-style:none;margin:0;padding:0;max-height:380px;overflow:auto}
+.step{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;color:var(--muted);padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px;line-height:1.35}
+.step .n{min-width:26px;font-variant-numeric:tabular-nums}
+.step .k{min-width:10px;height:10px;border-radius:50%;margin-top:4px}
+.step.done{color:var(--text)}
+.step.current{background:var(--panel2);color:#fff;font-weight:600}
+dl.info{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;margin:0;font-size:13px}
+dl.info dt{color:var(--muted)}
+dl.info dd{margin:0;word-break:break-word}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);margin-left:6px;vertical-align:middle}
+footer{padding:0 24px 24px;color:var(--muted);font-size:12px}
+/* SVG */
+.lane{fill:rgba(255,255,255,.025);stroke:rgba(255,255,255,.04)}
+.lane-label{fill:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.node{cursor:pointer;transition:opacity .3s}
+.node .box{fill:var(--panel2);stroke-width:2}
+.node .t{fill:var(--text);font-size:13px;font-weight:600}
+.node .s{fill:var(--muted);font-size:11px}
+.node.dim{opacity:.28}
+.node.active .box{stroke-width:3;filter:url(#glow)}
+.node.selected .box{stroke-dasharray:4 3}
+.pulse{fill:none;stroke:var(--self);stroke-width:2;opacity:0}
+.pulse.on{animation:pulse 1.1s ease-out infinite}
+@keyframes pulse{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.18)}}
+.edge{fill:none;stroke:#3a4a78;stroke-width:1.6;transition:stroke .25s,opacity .25s,stroke-width .25s}
+.edge.off{opacity:.07}
+.edge.past{stroke:#6d7fb8;stroke-width:2.2}
+.edge.past.res{stroke:#2f8f72}
+.edge.current{stroke:var(--accent);stroke-width:3.2;stroke-dasharray:7 6;animation:dash .7s linear infinite;marker-end:url(#arrow-req)}
+.edge.current.res{stroke:var(--res);marker-end:url(#arrow-res)}
+.edge.current.kill{stroke:var(--kill);marker-end:url(#arrow-kill)}
+.edge.past.kill{stroke:#2f8f72}
+.edge.current.survive{stroke:var(--survive);marker-end:url(#arrow-survive)}
+.edge.past.survive{stroke:#a34b4b}
+.edge.current.nocov{stroke:var(--nocov);marker-end:url(#arrow-nocov)}
+.edge.past.nocov{stroke:#9a7a2c}
+.verdict[hidden]{display:none}
+.verdict{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;margin:0 0 8px}
+.verdict.killed{background:rgba(52,211,153,.15);color:var(--kill);border:1px solid var(--kill)}
+.verdict.survived{background:rgba(248,113,113,.15);color:var(--survive);border:1px solid var(--survive)}
+.verdict.nocov{background:rgba(251,191,36,.15);color:var(--nocov);border:1px solid var(--nocov)}
+.diff{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:var(--panel2);border-radius:8px;padding:8px 10px;margin:0 0 8px;white-space:pre-wrap;word-break:break-word}
+.diff .del{color:#fca5a5}.diff .add{color:#86efac}
+table.score{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}table.score th,table.score td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}table.score th{color:var(--muted);font-weight:600}
+@keyframes dash{to{stroke-dashoffset:-13}}
+.elabel{fill:#fff;font-size:11.5px;font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.dot{filter:url(#glow)}
+@media (prefers-reduced-motion:reduce){.edge.current,.pulse.on{animation:none}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Mutation testing explorer — external frontend unit tests</h1>
+    <div class="sub">How Stryker plants small bugs (mutants) in the code and checks whether the unit tests notice. Each exercise is a real run on the feature/mutation-testing-poc branch. Choose one, then press Play or step through it. Click any box for details. Keyboard: ← → to step, P to play or pause.</div>
+  </div>
+  <div class="flows" id="flows" role="group" aria-label="Choose a flow"></div>
+</header>
+
+<main>
+  <section class="stage" aria-label="Mutation testing diagram">
+    <div class="controls">
+      <button class="btn" id="reset" type="button">⟲ Reset</button>
+      <button class="btn" id="prev" type="button">◀ Prev</button>
+      <button class="btn primary" id="play" type="button">▶ Play</button>
+      <button class="btn" id="next" type="button">Next ▶</button>
+      <label class="sub" for="speed">Speed</label>
+      <select id="speed">
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+      </select>
+      <span class="counter" id="counter"></span>
+    </div>
+    <svg id="diagram" viewBox="0 0 1040 620" role="img" aria-labelledby="svgTitle">
+      <title id="svgTitle">How a mutant travels from the source code through the tests to a verdict</title>
+      <defs>
+        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="4" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <marker id="arrow-req" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#4f8cff"/>
+        </marker>
+        <marker id="arrow-kill" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#34d399"/>
+        </marker>
+        <marker id="arrow-survive" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#f87171"/>
+        </marker>
+        <marker id="arrow-nocov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#fbbf24"/>
+        </marker>
+        <marker id="arrow-res" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#34d399"/>
+        </marker>
+      </defs>
+      <g id="lanes"></g>
+      <g id="edges"></g>
+      <g id="nodes"></g>
+      <text id="edgeLabel" class="elabel" text-anchor="middle"></text>
+      <circle id="dot" class="dot" r="7" opacity="0"></circle>
+    </svg>
+    <div class="legend" aria-label="Legend">
+      <span><i class="sw" style="background:var(--c-person)"></i>Developer</span>
+      <span><i class="sw" style="background:var(--c-client)"></i>Source code</span>
+      <span><i class="sw" style="background:var(--c-service)"></i>Stryker / Vitest</span>
+      <span><i class="sw" style="background:var(--c-edge)"></i>Unit tests</span>
+      <span><i class="sw" style="background:var(--c-data)"></i>Killed</span>
+      <span><i class="sw" style="background:var(--survive)"></i>Survived</span>
+      <span><i class="sw" style="background:var(--nocov)"></i>No coverage</span>
+      <span><i class="ln" style="border-color:var(--accent)"></i>Action</span>
+      <span><i class="ln" style="border-color:var(--res)"></i>Result</span>
+      <span><i class="ln" style="border-color:var(--self)"></i>Internal step</span>
+    </div>
+  </section>
+
+  <aside>
+    <section class="card" aria-labelledby="nowH">
+      <h2 id="nowH">Current step</h2>
+      <div aria-live="polite">
+        <div class="now-route" id="nowRoute"></div>
+        <p class="now-title" id="nowTitle"></p>
+        <span class="verdict" id="nowVerdict" hidden></span>
+        <pre class="diff" id="nowCall" hidden></pre>
+        <p class="detail" id="nowDetail"></p>
+        <p class="verify" id="nowVerify" hidden></p>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="stepsH">
+      <h2 id="stepsH">Steps</h2>
+      <p class="flow-desc" id="flowDesc"></p>
+      <ol class="steps" id="steps"></ol>
+    </section>
+    <section class="card" aria-labelledby="infoH">
+      <h2 id="infoH">Component</h2>
+      <p class="detail" id="infoEmpty">Click a box in the diagram.</p>
+      <p class="now-title" id="infoTitle" hidden></p>
+      <dl class="info" id="info"></dl>
+    </section>
+  </aside>
+</main>
+<footer>
+  Every number comes from real runs on <code>feature/mutation-testing-poc</code> (2026-12-20). Run it yourself:
+  <code>npm run demo:mutation</code> (the 4 exercises) or <code>npm run demo:mutation -- --stryker</code>.
+  Details: <a href="mutation-testing.md">mutation-testing.md</a>.
+</footer>
+
+<script>
+'use strict'
+
+const HW = 92
+const HH = 30
+const COLORS = {
+  person: 'var(--c-person)', code: 'var(--c-client)', tool: 'var(--c-service)', tests: 'var(--c-edge)',
+  kill: 'var(--kill)', survive: 'var(--survive)', nocov: 'var(--nocov)', report: 'var(--c-external)'
+}
+
+const LANES = [
+  { x: 110, label: 'Developer' },
+  { x: 360, label: 'Source code' },
+  { x: 640, label: 'Stryker runs the tests' },
+  { x: 920, label: 'Verdict' }
+]
+
+const NODES = {
+  dev: { x: 110, y: 300, type: 'person', label: 'Developer', sub: 'npm run test:mutation',
+    info: [['Runs', 'npm run test:mutation  (Stryker)\nnpm run demo:mutation  (the 4 exercises by hand)'],
+      ['Reads', 'reports/mutation/mutation.html: every mutant inline with the code']] },
+  src: { x: 360, y: 320, type: 'code', label: 'Source file', sub: 'the real code',
+    info: [['In the POC', 'date-input.js, favourite-ports.js, status-display.js, session.js, trip-date/controller.js'],
+      ['Never changed', 'Stryker works on a copy in .stryker-tmp/; your files are untouched']] },
+  mutant: { x: 360, y: 500, type: 'code', label: 'Mutant', sub: 'the code with ONE small bug',
+    info: [['What', 'A copy of the source with exactly one change'],
+      ['Examples', '&& → ||   (LogicalOperator)\n12 → 11   (literal)\n<= → <    (EqualityOperator)\nreturn false → true   (BooleanLiteral)\n/^-?\\d+$/ → /-?\\d+$/   (Regex)\n"text" → ""   (StringLiteral)'],
+      ['How many', '411 for the 5 POC files; 49 for favourite-ports.js']] },
+  stryker: { x: 640, y: 80, type: 'tool', label: 'Stryker', sub: 'makes and tracks mutants',
+    info: [['Tool', 'StrykerJS 10.1.1 with the Vitest runner'], ['Config', 'stryker.config.mjs'],
+      ['Speed-ups', 'perTest coverage: runs only the tests that reach each mutant\nincremental: re-tests only what changed']] },
+  report: { x: 920, y: 80, type: 'report', label: 'Mutation report', sub: 'score + every survivor',
+    info: [['Files', 'reports/mutation/mutation.html and mutation.json'],
+      ['Score', '(killed + timeout) ÷ (killed + timeout + survived + no coverage)'],
+      ['Gate', 'thresholds: high 90, low 80, break 75 (the run fails below 75%)']] },
+  routeTests: { x: 640, y: 240, type: 'tests', label: 'Page tests', sub: '58 files run line 28',
+    info: [['Examples', 'departure-port, add-port, confirm-same-port controller tests'], ['Strength', 'They RUN the favourite-port rule but never check its result for every case']] },
+  unitTests: { x: 640, y: 390, type: 'tests', label: 'date-input.test.js', sub: 'boundary tests',
+    info: [['Example', "'Should accept 31 December as the last day of a month'"], ['Strength', 'Checks exact results at the boundaries, so it kills most date mutants']] },
+  newTests: { x: 640, y: 530, type: 'tests', label: 'New POC tests', sub: 'previous-port.test.js',
+    info: [['Added in', 'feature/mutation-testing-poc'], ['Example', "'Should not offer a port when there are several favourites and no previous trip port'\nexpect(...).toBeUndefined()"]] },
+  killed: { x: 920, y: 240, type: 'kill', label: 'KILLED', sub: 'a test failed: protected',
+    info: [['Meaning', 'At least one test failed with the bug in place, so the tests would catch this bug in real life'], ['Action', 'None']] },
+  survived: { x: 920, y: 400, type: 'survive', label: 'SURVIVED', sub: 'all tests passed: unprotected',
+    info: [['Meaning', 'Every test passed with the bug in place'], ['Action', 'Weak test → add a test that checks the exact result\nEquivalent mutant → accept with // Stryker disable next-line <mutator>: reason']] },
+  nocov: { x: 920, y: 520, type: 'nocov', label: 'NO COVERAGE', sub: 'no test reaches the line',
+    info: [['Meaning', 'No test runs this line at all'], ['Action', 'Add a test, or delete the line if it can never run (dead code)']] }
+}
+
+function S (from, to, title, call, detail, verify, kind) {
+  return { from, to, title, call, detail, verify, kind: kind || (from === to ? 'self' : 'req') }
+}
+function R (from, to, title, call, detail, verify) { return S(from, to, title, call, detail, verify, 'res') }
+function V (from, to, title, call, detail, verify) {
+  return S(from, to, title, call, detail, verify, to === 'killed' ? 'kill' : to === 'survived' ? 'survive' : 'nocov')
+}
+
+const L28 = 'previous == null && codes.length === 1 ? codes[0] : previous'
+const L28M = 'previous == null || codes.length === 1 ? codes[0] : previous'
+
+const FLOWS = [
+  { id: 'all', name: 'All connections', desc: 'Every path a mutant can take. Pick an exercise above.', steps: [] },
+  {
+    id: 'how', name: 'How Stryker works',
+    desc: 'What happens inside one run of npm run test:mutation, for one file.',
+    steps: [
+      S('dev', 'stryker', 'Start a mutation run', 'npm run test:mutation', 'Stryker reads stryker.config.mjs to know which files to mutate.', ''),
+      S('stryker', 'src', 'Read and parse the source file', 'favourite-ports.js', 'Your file is never edited. Stryker works on a sandbox copy in .stryker-tmp/.', ''),
+      S('stryker', 'stryker', 'Create every possible mutant', '49 mutants for favourite-ports.js\n&& → ||, === → !==, true/false, "" …', 'Each mutant is the original code with exactly ONE small change, the kind of slip a developer could make.', ''),
+      S('stryker', 'routeTests', 'Dry run: which tests reach which line?', 'runs all tests once with per-test coverage', 'So each mutant is only tested by the tests that actually run its line. This is what keeps it fast.', ''),
+      S('src', 'mutant', 'Switch on mutant #1', '- ' + L28 + '\n+ ' + L28M, 'Only one mutant is active at a time.', ''),
+      S('mutant', 'routeTests', 'Run only the tests that reach it', 'vitest (the related tests)', '', ''),
+      V('routeTests', 'killed', 'A test failed', '', 'The tests would catch this bug. Good.', ''),
+      V('routeTests', 'survived', 'Every test passed', '', 'The tests would NOT catch this bug. This is the part coverage hides.', ''),
+      V('unitTests', 'nocov', 'No test reached the line', '', 'Not even run by a test.', ''),
+      S('stryker', 'stryker', 'Repeat for every mutant', 'mutant #2 … #49', '', ''),
+      S('stryker', 'report', 'Write the report and score', 'score = (killed + timeout) ÷ all detectable mutants', 'Every survivor is listed with the exact change, the line and the tests that ran.', ''),
+      S('dev', 'dev', 'Read the survivors', 'open reports/mutation/mutation.html', 'For each survivor decide: weak test, dead code, or equivalent.', '')
+    ]
+  },
+  {
+    id: 'ex1a', name: '1a · Survived (original tests)',
+    desc: 'favourite-ports.js line 28 has 100% line coverage. Break it and run the original tests.',
+    verdict: 'survived',
+    steps: [
+      S('dev', 'src', 'The rule on line 28', L28, 'Offer the only favourite port when there is no previous trip: no previous trip AND exactly one favourite.', ''),
+      S('src', 'mutant', 'Plant the bug: && → ||', '- ' + L28 + '\n+ ' + L28M, 'Now "no previous trip" alone is enough. A fisher with TWO favourites is asked "Was Plymouth the port…?" on their first trip.', 'A real bug a user would see.'),
+      S('mutant', 'routeTests', 'Run every related test', 'vitest related favourite-ports.js  (original tests)\n58 test files, 875 tests', 'The page tests for departure port, add port, confirm same port… all run line 28.', ''),
+      V('routeTests', 'survived', 'All 875 tests passed', 'Test Files 58 passed · Tests 875 passed', 'The line ran in 58 test files, but no test checked its result for "two favourites, no previous trip".', 'Coverage = the line RAN. It does not mean the line was CHECKED.')
+    ]
+  },
+  {
+    id: 'ex1b', name: '1b · Killed (new tests)',
+    desc: 'The same bug, run against the tests added on the POC branch.',
+    verdict: 'killed',
+    steps: [
+      S('src', 'mutant', 'Plant the same bug: && → ||', '- ' + L28 + '\n+ ' + L28M, '', ''),
+      S('mutant', 'routeTests', 'The page tests run as before', '58 files', 'They still pass: they never checked this case.', ''),
+      S('mutant', 'newTests', 'The new direct test runs too', "favourite-ports.previous-port.test.js\n\nrequestWith({ state: { favouritePorts: ['GBPLY', 'GBNYL'] } })\nexpect(previousPortForConfirmation(request)).toBeUndefined()", 'Two favourites, no previous trip → nothing should be offered.', ''),
+      V('newTests', 'killed', '2 tests failed', 'Tests 2 failed | 884 passed\nAssertionError: expected \'GBPLY\' to be undefined', 'Line coverage is still 100%. Only the strength of the tests changed: they now check the exact result.', 'Stryker score for favourite-ports.js: 75.51% → 100%.')
+    ]
+  },
+  {
+    id: 'ex2', name: '2 · Killed (boundary test)',
+    desc: 'A bug the ORIGINAL tests already catch: not every line needs new tests.',
+    verdict: 'killed',
+    steps: [
+      S('dev', 'src', 'A constant in date-input.js', 'const MONTHS_IN_YEAR = 12', 'Used to check the month is between 1 and 12.', ''),
+      S('src', 'mutant', 'Plant the bug: 12 → 11', '- const MONTHS_IN_YEAR = 12\n+ const MONTHS_IN_YEAR = 11', 'Every December date would be rejected as "not a real date".', ''),
+      S('mutant', 'unitTests', 'Run the original date tests', "test('Should accept 31 December as the last day of a month')\nexpect(result.isValid).toBe(true)\nexpect(result.isoDate).toBe('2025-12-31')", 'A test right on the boundary: the last month and the last day.', ''),
+      V('unitTests', 'killed', '1 test failed', 'Tests 1 failed | 889 passed\nexpected false to be true', 'Boundary tests with exact values kill mutants like 12 → 11, <= → <, >= → >.', 'Mutation testing points only at weak spots; here there was nothing to add.')
+    ]
+  },
+  {
+    id: 'ex3', name: '3 · No coverage (dead code)',
+    desc: 'A line no test could ever reach, because the code around it makes it impossible.',
+    verdict: 'nocov',
+    steps: [
+      S('dev', 'src', 'A check inside isValidCalendarDate', 'if (monthNum < 1 || monthNum > MONTHS_IN_YEAR) {\n  return false\n}', '', ''),
+      S('src', 'mutant', 'Plant the bug: return false → return true', '-   return false\n+   return true', 'Looks serious: month 13 would be accepted.', ''),
+      S('mutant', 'unitTests', 'Run every date test', "including 'Should reject a month of 13'", '', ''),
+      S('stryker', 'src', 'Why: the only caller checks the month first', 'const monthValid = monthNum >= 1 && monthNum <= MONTHS_IN_YEAR\nconst dayValid = monthValid && isValidCalendarDate(...)', 'isValidCalendarDate is only called when the month is already valid, so the line can never run.', ''),
+      V('unitTests', 'nocov', '902 tests pass: the line never runs', 'Tests 902 passed (even \'Should reject a month of 13\')', 'This is not a weak test. It is code that never runs.', 'Fix the code, not the tests: delete the unreachable check.')
+    ]
+  },
+  {
+    id: 'ex4', name: '4 · Survived (equivalent)',
+    desc: 'The code changes, but nothing the user sees changes, so no test can ever fail.',
+    verdict: 'survived',
+    steps: [
+      S('dev', 'src', 'The number check in date-input.js', 'return /^-?\\d+$/.test(String(value).trim())', 'The whole value must be a number.', ''),
+      S('src', 'mutant', 'Plant the bug: drop the ^', '- return /^-?\\d+$/.test(...)\n+ return /-?\\d+$/.test(...)', "Now only the END must be a number, so 'a12' passes this check.", ''),
+      S('mutant', 'unitTests', "Run every date test (including 'a12')", "validateDateInput({ day: 'a12', month: '3', year: '2025' })", '', ''),
+      V('unitTests', 'survived', 'Same output either way (equivalent mutant)', 'original : invalid, "Enter a real date", day marked\nmutant   : invalid, "Enter a real date", day marked', "Harmless: the next check does Number('a12') → NaN and rejects it the same way, so no test could tell the difference.", 'Accept it: // Stryker disable next-line Regex: rejected as NaN by checkRealDate')
+    ]
+  },
+  {
+    id: 'score', name: 'Score: before → after',
+    desc: 'The whole POC scope (5 files, 411 mutants) before and after the new tests.',
+    steps: [
+      S('dev', 'stryker', 'Baseline run (original tests)', 'npm run test:mutation  · 6 min 54 s', '', ''),
+      R('stryker', 'report', '89.78% · 42 of 411 undetected', 'favourite-ports.js 75.51%\ndate-input.js 88.84%\ntrip-date/controller.js 91.89%\nsession.js 95.45%\nstatus-display.js 100%', 'Line coverage of these files was already 98.5–100%.', ''),
+      S('dev', 'dev', 'Add tests for the survivors that matter', '+11 tests: favourite-ports.previous-port.test.js\n+12 tests: date-input.test.js (12abc, x2025, null, messages…)', '', ''),
+      S('dev', 'stryker', 'Re-run (incremental)', 'npm run test:mutation  · 1 min 30 s', 'Only mutants whose code or tests changed are re-tested.', ''),
+      R('stryker', 'report', '95.13% · 20 of 411 undetected', 'favourite-ports.js 100%\ndate-input.js 93.30%\n(others unchanged)', 'The 15 left in date-input.js are dead code, redundant checks or equivalent mutants.', 'Coverage barely moved. The mutation score is what shows the tests got stronger.')
+    ]
+  }
+]
+
+const ALL_EDGES = (() => {
+  const set = new Map()
+  FLOWS.forEach(f => f.steps.forEach(s => { if (s.from !== s.to) set.set(s.from + '>' + s.to, [s.from, s.to]) }))
+  const extra = []
+  extra.forEach(([a, b]) => set.set(a + '>' + b, [a, b]))
+  return set
+})()
+
+const NS = 'http://www.w3.org/2000/svg'
+const $ = id => document.getElementById(id)
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function el (tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag)
+  Object.entries(attrs || {}).forEach(([k, v]) => e.setAttribute(k, v))
+  if (parent) parent.appendChild(e)
+  return e
+}
+
+function border (c, toward) {
+  const dx = toward.x - c.x
+  const dy = toward.y - c.y
+  if (!dx && !dy) return { x: c.x, y: c.y }
+  const t = Math.min(dx ? HW / Math.abs(dx) : Infinity, dy ? HH / Math.abs(dy) : Infinity)
+  return { x: c.x + dx * t, y: c.y + dy * t }
+}
+
+function geometry (a, b) {
+  const A = NODES[a]
+  const B = NODES[b]
+  const [P, Q] = a < b ? [A, B] : [B, A]
+  let nx = -(Q.y - P.y)
+  let ny = Q.x - P.x
+  const len = Math.hypot(nx, ny) || 1
+  nx /= len
+  ny /= len
+  // Opposite bends keep a request and its response on separate curves.
+  const k = (a < b ? 1 : -1) * 22
+  const c = { x: (A.x + B.x) / 2 + nx * k, y: (A.y + B.y) / 2 + ny * k }
+  const s = border(A, c)
+  const e = border(B, c)
+  return { d: `M${s.x},${s.y} Q${c.x},${c.y} ${e.x},${e.y}`, mid: { x: 0.25 * s.x + 0.5 * c.x + 0.25 * e.x, y: 0.25 * s.y + 0.5 * c.y + 0.25 * e.y } }
+}
+
+const lanesG = $('lanes')
+LANES.forEach(l => {
+  el('rect', { class: 'lane', x: l.x - 115, y: 14, width: 230, height: 596, rx: 16 }, lanesG)
+  el('text', { class: 'lane-label', x: l.x, y: 38, 'text-anchor': 'middle' }, lanesG).textContent = l.label
+})
+
+const edgeEls = new Map()
+const edgesG = $('edges')
+ALL_EDGES.forEach(([a, b], key) => {
+  const g = geometry(a, b)
+  edgeEls.set(key, { path: el('path', { class: 'edge', d: g.d }, edgesG), mid: g.mid })
+})
+
+const nodeEls = {}
+const nodesG = $('nodes')
+Object.entries(NODES).forEach(([id, n]) => {
+  const g = el('g', { class: 'node', tabindex: '0', role: 'button', 'aria-label': `${n.label}: show details`, transform: `translate(${n.x - HW},${n.y - HH})` }, nodesG)
+  el('rect', { class: 'pulse', x: -4, y: -4, width: HW * 2 + 8, height: HH * 2 + 8, rx: 16, style: `transform-origin:${HW}px ${HH}px` }, g)
+  el('rect', { class: 'box', width: HW * 2, height: HH * 2, rx: 12, stroke: COLORS[n.type] }, g)
+  el('rect', { width: 6, height: HH * 2 - 16, x: 8, y: 8, rx: 3, fill: COLORS[n.type] }, g)
+  el('text', { class: 't', x: 22, y: 26 }, g).textContent = n.label
+  el('text', { class: 's', x: 22, y: 44 }, g).textContent = n.sub
+  g.addEventListener('click', () => showInfo(id))
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showInfo(id) } })
+  nodeEls[id] = g
+})
+
+let flow = FLOWS.find(f => f.id === 'how')
+let index = -1
+let timer = null
+let rafId = null
+let speed = 1
+
+const flowsBox = $('flows')
+FLOWS.forEach(f => {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = 'pill'
+  b.textContent = f.name
+  b.setAttribute('aria-pressed', String(f === flow))
+  b.addEventListener('click', () => selectFlow(f))
+  flowsBox.appendChild(b)
+  f.button = b
+})
+
+function selectFlow (f) {
+  stop()
+  flow = f
+  index = -1
+  FLOWS.forEach(x => x.button.setAttribute('aria-pressed', String(x === f)))
+  $('flowDesc').textContent = f.desc
+  const list = $('steps')
+  list.replaceChildren()
+  f.steps.forEach((s, i) => {
+    const li = document.createElement('li')
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'step'
+    const n = document.createElement('span')
+    n.className = 'n'
+    n.textContent = String(i + 1)
+    const k = document.createElement('span')
+    k.className = 'k'
+    k.style.background = { res: 'var(--res)', self: 'var(--self)', kill: 'var(--kill)', survive: 'var(--survive)', nocov: 'var(--nocov)' }[s.kind] || 'var(--accent)'
+    const t = document.createElement('span')
+    t.textContent = `${NODES[s.from].label} → ${s.kind === 'self' ? 'itself' : NODES[s.to].label}: ${s.title}`
+    b.append(n, k, t)
+    b.addEventListener('click', () => { stop(); goTo(i) })
+    li.appendChild(b)
+    list.appendChild(li)
+  })
+  render()
+}
+
+function flowNodes () {
+  if (!flow.steps.length) return new Set(Object.keys(NODES))
+  const s = new Set()
+  flow.steps.forEach(x => { s.add(x.from); s.add(x.to) })
+  return s
+}
+
+function flowEdges () {
+  if (!flow.steps.length) return new Set(ALL_EDGES.keys())
+  return new Set(flow.steps.filter(x => x.from !== x.to).map(x => x.from + '>' + x.to))
+}
+
+function render () {
+  const used = flowEdges()
+  const nodes = flowNodes()
+  const step = flow.steps[index]
+  const past = new Map()
+  flow.steps.slice(0, Math.max(index, 0)).forEach(s => { if (s.from !== s.to) past.set(s.from + '>' + s.to, s.kind) })
+
+  edgeEls.forEach((e, key) => {
+    e.path.setAttribute('class', 'edge')
+    if (!used.has(key)) e.path.classList.add('off')
+    if (past.has(key)) { e.path.classList.add('past'); if (past.get(key) !== 'req') e.path.classList.add(past.get(key)) }
+  })
+  Object.entries(nodeEls).forEach(([id, g]) => {
+    g.classList.toggle('dim', !nodes.has(id))
+    g.classList.remove('active')
+    g.querySelector('.pulse').classList.remove('on')
+  })
+
+  const label = $('edgeLabel')
+  const dot = $('dot')
+  label.textContent = ''
+  dot.setAttribute('opacity', '0')
+  cancelAnimationFrame(rafId)
+
+  if (step) {
+    nodeEls[step.from].classList.add('active')
+    nodeEls[step.to].classList.add('active')
+    if (step.kind === 'self') {
+      nodeEls[step.from].querySelector('.pulse').classList.add('on')
+    } else {
+      const e = edgeEls.get(step.from + '>' + step.to)
+      e.path.classList.remove('past', 'off')
+      e.path.classList.add('current')
+      if (step.kind !== 'req') e.path.classList.add(step.kind)
+      label.setAttribute('x', e.mid.x)
+      label.setAttribute('y', e.mid.y - 8)
+      label.textContent = `${index + 1}. ${step.title}`
+      animateDot(e.path, { res: '#34d399', kill: '#34d399', survive: '#f87171', nocov: '#fbbf24' }[step.kind] || '#4f8cff')
+    }
+  }
+  updatePanel(step)
+  updateList()
+  $('counter').textContent = flow.steps.length ? `Step ${Math.max(index + 1, 0)} of ${flow.steps.length}` : `${ALL_EDGES.size} connections`
+  $('prev').disabled = index <= 0
+  $('next').disabled = index >= flow.steps.length - 1
+  $('play').disabled = !flow.steps.length
+}
+
+function animateDot (path, color) {
+  const dot = $('dot')
+  const total = path.getTotalLength()
+  dot.setAttribute('fill', color)
+  dot.setAttribute('opacity', '1')
+  if (reduced) {
+    const p = path.getPointAtLength(total)
+    dot.setAttribute('cx', p.x)
+    dot.setAttribute('cy', p.y)
+    return
+  }
+  const duration = 900 / speed
+  const t0 = performance.now()
+  const frame = now => {
+    const k = Math.min(1, (now - t0) / duration)
+    const eased = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2
+    const p = path.getPointAtLength(total * eased)
+    dot.setAttribute('cx', p.x)
+    dot.setAttribute('cy', p.y)
+    if (k < 1) rafId = requestAnimationFrame(frame)
+  }
+  rafId = requestAnimationFrame(frame)
+}
+
+function updatePanel (step) {
+  const call = $('nowCall')
+  const verify = $('nowVerify')
+  if (!step) {
+    $('nowRoute').textContent = flow.name
+    $('nowTitle').textContent = flow.steps.length ? 'Press Play or Next to start.' : 'Overview of every connection.'
+    $('nowDetail').textContent = flow.desc
+    call.hidden = true
+    verify.hidden = true
+    $('nowVerdict').hidden = true
+    return
+  }
+  $('nowRoute').textContent = `${NODES[step.from].label} → ${step.kind === 'self' ? 'internal step' : NODES[step.to].label}${step.kind === 'res' ? '  (result)' : ''}`
+  $('nowTitle').textContent = `${index + 1}. ${step.title}`
+  call.hidden = !step.call
+  call.replaceChildren()
+  ;(step.call || '').split('\n').forEach((line, i) => {
+    const span = document.createElement('span')
+    if (line.startsWith('- ')) span.className = 'del'
+    if (line.startsWith('+ ')) span.className = 'add'
+    span.textContent = (i ? '\n' : '') + line
+    call.appendChild(span)
+  })
+  const verdict = $('nowVerdict')
+  const v = { kill: ['killed', 'KILLED'], survive: ['survived', 'SURVIVED'], nocov: ['nocov', 'NO COVERAGE'] }[step.kind]
+  verdict.hidden = !v
+  if (v) { verdict.className = `verdict ${v[0]}`; verdict.textContent = v[1] }
+  $('nowDetail').textContent = step.detail || ''
+  verify.hidden = !step.verify
+  verify.textContent = step.verify ? `Takeaway: ${step.verify}` : ''
+}
+
+function updateList () {
+  const buttons = $('steps').querySelectorAll('.step')
+  buttons.forEach((b, i) => {
+    b.classList.toggle('done', i < index)
+    b.classList.toggle('current', i === index)
+    if (i === index) {
+      b.setAttribute('aria-current', 'step')
+      b.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+    } else {
+      b.removeAttribute('aria-current')
+    }
+  })
+}
+
+function showInfo (id) {
+  const n = NODES[id]
+  Object.values(nodeEls).forEach(g => g.classList.remove('selected'))
+  nodeEls[id].classList.add('selected')
+  $('infoEmpty').hidden = true
+  const title = $('infoTitle')
+  title.hidden = false
+  title.textContent = n.label
+  const dl = $('info')
+  dl.replaceChildren()
+  n.info.forEach(([k, v]) => {
+    const dt = document.createElement('dt')
+    dt.textContent = k
+    const dd = document.createElement('dd')
+    dd.style.whiteSpace = 'pre-wrap'
+    dd.textContent = v
+    dl.append(dt, dd)
+  })
+}
+
+function goTo (i) {
+  index = Math.max(-1, Math.min(i, flow.steps.length - 1))
+  render()
+}
+
+function play () {
+  if (!flow.steps.length) return
+  if (index >= flow.steps.length - 1) index = -1
+  $('play').textContent = '❚❚ Pause'
+  const tick = () => {
+    if (index >= flow.steps.length - 1) { stop(); return }
+    goTo(index + 1)
+    timer = setTimeout(tick, 1700 / speed)
+  }
+  tick()
+}
+
+function stop () {
+  clearTimeout(timer)
+  timer = null
+  $('play').textContent = '▶ Play'
+}
+
+$('play').addEventListener('click', () => (timer ? stop() : play()))
+$('next').addEventListener('click', () => { stop(); goTo(index + 1) })
+$('prev').addEventListener('click', () => { stop(); goTo(index - 1) })
+$('reset').addEventListener('click', () => { stop(); goTo(-1) })
+$('speed').addEventListener('change', e => { speed = Number(e.target.value) })
+document.addEventListener('keydown', e => {
+  if (e.target.closest('select')) return
+  if (e.key === 'ArrowRight') { stop(); goTo(index + 1) }
+  if (e.key === 'ArrowLeft') { stop(); goTo(index - 1) }
+  if (e.key === 'p' || e.key === 'P') { timer ? stop() : play() }
+})
+
+selectFlow(flow)
+</script>
+</body>
+</html>
