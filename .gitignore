@@ -12,3 +12,6 @@ coverage
 tsconfig.tsbuildinfo
 .env
 .github/docs
+# Mutation testing (StrykerJS)
+.stryker-tmp
+reports

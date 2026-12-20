@@ -667,6 +667,11 @@ To view them in your command line run:
 npm run
 ```
 
+### Mutation testing
+
+`npm run test:mutation` runs [StrykerJS](https://stryker-mutator.io/) to check that the unit tests would
+catch real bugs, not just run the code. See [docs/mutation-testing.md](./docs/mutation-testing.md).
+
 ### Update dependencies
 
 To update dependencies use [npm-check-updates](https://github.com/raineorshine/npm-check-updates):

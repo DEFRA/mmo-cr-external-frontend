@@ -17,3 +17,7 @@ src/server/common/data/offline-map-ports.js
 src/server/common/data/offline-map-subrectangle-codes.js
 src/server/common/data/offline-map-subrectangles.js
 src/client/public/offline-map/
+
+# Mutation testing (StrykerJS)
+.stryker-tmp/
+reports/

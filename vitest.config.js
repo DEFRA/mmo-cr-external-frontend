@@ -6,6 +6,8 @@ export default defineConfig({
     environment: 'node',
     clearMocks: true,
     setupFiles: ['./test-helpers/setup-signed-in.js'],
+    // Stryker's sandbox copy of the source (left behind if a mutation run is interrupted)
+    exclude: [...configDefaults.exclude, '.stryker-tmp/**'],
     env: {
       ENTRA_TENANT_SUBDOMAIN: 'external-tenant',
       ENTRA_CLIENT_ID: '00000000-0000-4000-8000-000000000001',
