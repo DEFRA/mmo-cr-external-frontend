@@ -551,15 +551,15 @@ GETs, not the durable source of truth.
 Gear measurements are either **fixed** (asked once, when the gear is added to
 favourites) or **per-trip** (asked each time the gear is selected for a trip).
 Adding gear to favourites, from the account or during a trip, asks only its
-fixed measurements that have no saved value. Gear selection shows per-trip
-measurements and fixed measurements as inputs, with fixed ones prefilled from
-the favourite so they can be edited during the journey; fixed values entered
-there are saved back to the favourite (a blank fixed input keeps the saved value). The gear's fixed and
+fixed measurements that have no saved value and saves them through the
+favourite-gear API. Gear selection prefills saved measurements, while existing
+trip answers take precedence. Fixed values entered on a trip are saved back to
+the favourite; a blank fixed input keeps the saved value. The gear's fixed and
 per-trip values are submitted together as its `characteristics`.
 
-Saved fixed values are still session-only because the existing backend
-favourite-gear API stores IDs only. They are scoped to the vessel and cleared on
-sign-out/session expiry; they are not copied when switching vessels.
+Favourite measurements are scoped to the vessel and loaded from the backend,
+including in new sessions. The backend must support the
+`favouriteGearMeasurements` response and `measurements` on favourite-gear POSTs.
 
 Reference Data still supplies port, gear and species catalogues and validates
 user selections. Ports are saved by stable reference ID, projected to codes for
@@ -578,8 +578,8 @@ species weights or other catch answers and does not PATCH the catch record.
 Already-selected trip items stay visible on selection pages after favourite
 removal. Selecting a trip port does not implicitly add a favourite.
 Gear and species added while an active catch record is open are also saved as
-vessel favourites; gear keeps only its fixed measurements with the favourite,
-and its per-trip measurements are saved as trip answers only. Starting
+vessel favourites; only fixed measurement changes are saved back to the
+favourite, and per-trip answers are saved with the trip. Starting
 or resuming another record discards these journey-only choices. Account
 Add/Remove actions continue to manage favourites explicitly.
 

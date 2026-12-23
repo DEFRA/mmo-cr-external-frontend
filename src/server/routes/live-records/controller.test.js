@@ -88,7 +88,20 @@ describe('Live catch records and section persistence', () => {
       path: '/test/user-favourites',
       handler(request) {
         const vesselId = getJourneyState(request).selectedVesselId || 'vessel-1'
-        vesselFavourites[vesselId] = request.payload
+        vesselFavourites[vesselId] = {
+          ...request.payload,
+          favouriteGearMeasurements: Object.fromEntries(
+            Object.entries(request.payload.favouriteGearMeasurements || {}).map(
+              ([gearId, values]) => [
+                gearId,
+                Object.entries(values).map(([characteristicId, value]) => ({
+                  characteristicId,
+                  value
+                }))
+              ]
+            )
+          )
+        }
         request.yar.set('vesselFavourites', {
           ...request.yar.get('vesselFavourites'),
           [vesselId]: request.payload
@@ -145,12 +158,27 @@ describe('Live catch records and section persistence', () => {
           const preferences = (vesselFavourites[vesselId] ||= {})
           const ids = preferences[field] || []
           if (options.method === 'POST') {
-            const id = JSON.parse(options.body)[idField]
+            const payload = JSON.parse(options.body)
+            const id = payload[idField]
             preferences[field] = [...new Set([...ids, id])]
+            if (resource === 'gears' && payload.measurements !== undefined) {
+              preferences.favouriteGearMeasurements ||= {}
+              preferences.favouriteGearMeasurements[id] = payload.measurements
+            }
           } else if (options.method === 'DELETE') {
             preferences[field] = ids.filter((id) => id !== itemId)
+            if (resource === 'gears') {
+              delete preferences.favouriteGearMeasurements?.[itemId]
+            }
           }
-          return { vesselId, [field]: preferences[field] || [] }
+          return {
+            vesselId,
+            [field]: preferences[field] || [],
+            ...(resource === 'gears' && {
+              favouriteGearMeasurements:
+                preferences.favouriteGearMeasurements || {}
+            })
+          }
         }
         const skipperPath = pathname.match(
           /^\/v1\/vessels\/([^/]+)\/skippers(?:\/([^/]+))?$/
@@ -2661,10 +2689,24 @@ describe('Live catch records and section persistence', () => {
     })
     expect(saved.statusCode).toBe(303)
     expect(saved.headers.location).toBe('/gear-selection')
+    const favouritePost = fetchMock.mock.calls.find(
+      ([url, options]) =>
+        url.endsWith('/favourite-gears') && options.method === 'POST'
+    )
+    expect(JSON.parse(favouritePost[1].body)).toEqual({
+      gearId: 'gear-3',
+      measurements: [{ characteristicId: 'measurement-2', value: 80 }]
+    })
     expect(getJourneyState(saved.request)).toMatchObject({
       favouriteGearIds: ['gear-3'],
       favouriteGearMeasurements: { 'gear-3': { 'measurement-2': 80 } },
       journeyGearIds: ['gear-3'],
+      gearMeasurementDetails: {}
+    })
+    cookie = undefined
+    await seed({
+      ...recordJourney(record),
+      selectedGearIds: [],
       gearMeasurementDetails: {}
     })
     const $choices = load((await call('GET', '/gear-selection')).result)
@@ -2689,6 +2731,78 @@ describe('Live catch records and section persistence', () => {
       { characteristicId: 'measurement-2', value: 90 },
       { characteristicId: 'measurement-3', value: 4 }
     ])
+    cookie = undefined
+    await seed({
+      ...recordJourney(record),
+      selectedGearIds: [],
+      gearMeasurementDetails: {}
+    })
+    const $fresh = load((await call('GET', '/gear-selection')).result)
+    expect($fresh('input[name="gear-3-measurement-2"]').val()).toBe('90')
+    expect($fresh('input[name="gear-3-measurement-3"]').val()).toBeUndefined()
+  })
+
+  test('Should prefill persisted favourite measurements in a fresh session and retain trip edits', async () => {
+    await seed({
+      ...recordJourney(record),
+      selectedGearIds: [],
+      gearMeasurementDetails: {}
+    })
+    await seedFavourites({
+      favouriteGearIds: ['gear-3'],
+      favouriteGearMeasurements: {
+        'gear-3': { 'measurement-2': 80, 'measurement-3': 4 }
+      }
+    })
+    cookie = undefined
+    await seed({
+      ...recordJourney(record),
+      selectedGearIds: [],
+      gearMeasurementDetails: {}
+    })
+    const choices = load((await call('GET', '/gear-selection')).result)
+    expect(choices('input[name="gear-3-measurement-2"]').val()).toBe('80')
+    expect(choices('input[name="gear-3-measurement-3"]').val()).toBe('4')
+
+    await seed({
+      ...recordJourney(record),
+      selectedGearIds: ['gear-3'],
+      gearMeasurementDetails: {
+        'gear-3': { 'measurement-2': 90, 'measurement-3': 6 }
+      }
+    })
+    const edited = load((await call('GET', '/gear-selection')).result)
+    expect(edited('input[name="gear-3-measurement-2"]').val()).toBe('90')
+    expect(edited('input[name="gear-3-measurement-3"]').val()).toBe('6')
+  })
+
+  test('Should retain the measurement step when saving a favourite fails', async () => {
+    await seed({
+      ...recordJourney(record),
+      selectedGearIds: [],
+      gearMeasurementDetails: {}
+    })
+    await call('POST', '/add-gear', { gear: 'Netted gear' })
+    const fetchImpl = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation(async (url, options) => {
+      if (url.endsWith('/favourite-gears') && options.method === 'POST') {
+        return { status: 503, json: async () => ({}) }
+      }
+      return fetchImpl(url, options)
+    })
+    const failed = await call('POST', '/add-gear?step=measurements', {
+      'measurement-2': '80'
+    })
+    expect(failed.statusCode).toBe(503)
+    expect(getJourneyState(failed.request).addGearPendingId).toBe('gear-3')
+    fetchMock.mockImplementation(fetchImpl)
+    const retried = await call('POST', '/add-gear?step=measurements', {
+      'measurement-2': '80'
+    })
+    expect(retried.statusCode).toBe(303)
+    expect(vesselFavourites['vessel-1'].favouriteGearMeasurements).toEqual({
+      'gear-3': [{ characteristicId: 'measurement-2', value: 80 }]
+    })
   })
 
   test('Should ask a fixed measurement on the trip when the favourite has no saved value and save it back', async () => {

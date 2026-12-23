@@ -146,12 +146,13 @@ async function addJourneyGearToFavourites(
   request,
   journeyState,
   catalogue,
-  gearId
+  gearId,
+  values
 ) {
   if (getFavouriteGearIds(journeyState, catalogue).includes(gearId)) {
     return
   }
-  await addFavouriteGear(request, gearId)
+  await addFavouriteGear(request, gearId, values)
 }
 
 function renderSearchError(request, h, catalogue, errorText) {
@@ -241,20 +242,34 @@ async function handlePendingMeasurementSubmission(
     )
   }
 
+  const response = await saveGear(
+    request,
+    h,
+    journeyState,
+    catalogue,
+    pendingOption.id,
+    values
+  )
   setJourneyState(request, { addGearPendingId: null })
-  return saveGear(request, h, journeyState, catalogue, pendingOption.id, values)
+  return response
 }
 
 async function saveGear(request, h, journeyState, catalogue, gearId, values) {
   if (isCatchRecordJourney(request)) {
-    await addJourneyGearToFavourites(request, journeyState, catalogue, gearId)
+    await addJourneyGearToFavourites(
+      request,
+      journeyState,
+      catalogue,
+      gearId,
+      values
+    )
     setJourneyState(request, {
       journeyGearIds: [
         ...new Set([...(journeyState.journeyGearIds || []), gearId])
       ]
     })
   } else {
-    await addFavouriteGear(request, gearId)
+    await addFavouriteGear(request, gearId, values)
     setJourneyState(request, {
       favouriteGearIds: [
         ...new Set([
@@ -264,7 +279,9 @@ async function saveGear(request, h, journeyState, catalogue, gearId, values) {
       ]
     })
   }
-  saveFavouriteGearMeasurements(request, gearId, values)
+  if (!liveCatchRecords()) {
+    await saveFavouriteGearMeasurements(request, gearId, values)
+  }
   return h
     .redirect(resolveNextPath(request, gearSelectionPath))
     .code(statusCodes.seeOther)
