@@ -1351,7 +1351,7 @@ describe('Live catch records and section persistence', () => {
     expect(invalidReason.statusCode).toBe(400)
     expect(record.status).toBe('SUBMITTED')
     const started = await call('POST', reasonPath, {
-      editReason: 'Correct the return port',
+      editReason: 'Correct the return port\r\n(requested by MMO @ Plymouth)',
       reasonKey
     })
     expect(started.statusCode).toBe(303)
@@ -1370,7 +1370,7 @@ describe('Live catch records and section persistence', () => {
     )
     expect(edit[1].headers['If-Match']).toBe('5')
     expect(JSON.parse(edit[1].body)).toEqual({
-      amendmentReason: 'Correct the return port'
+      amendmentReason: 'Correct the return port (requested by MMO @ Plymouth)'
     })
     const reviewed = await call('GET', reviewPath)
     expect(reviewed.statusCode).toBe(200)

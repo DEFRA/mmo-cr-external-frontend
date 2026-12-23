@@ -52,6 +52,11 @@ describe('#signInController', () => {
     expect($('a[href="/forgotten-password"]').text()).toBe(
       'Forgotten your password?'
     )
+    expect(
+      $('a[href="/forgotten-password"]').hasClass(
+        'govuk-link--no-visited-state'
+      )
+    ).toBe(true)
   })
 
   describe('Sign in form', () => {

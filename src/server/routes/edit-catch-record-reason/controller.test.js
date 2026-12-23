@@ -176,16 +176,29 @@ describe('#editCatchRecordReasonSubmitController', () => {
     expect(statusCode).toBe(303)
   })
 
+  test('Should accept a reason containing special characters and line breaks', async () => {
+    const { statusCode } = await server.inject({
+      method: 'POST',
+      url: '/records/submitted-1/edit-reason',
+      payload: {
+        editReason:
+          "@Corrected the weight (cod), as requested by MMO's office.\r\nRef #12/12"
+      }
+    })
+
+    expect(statusCode).toBe(303)
+  })
+
   test('Should reject a reason with characters the Catch Recording API does not accept', async () => {
     const { statusCode, result } = await server.inject({
       method: 'POST',
       url: '/records/submitted-1/edit-reason',
-      payload: { editReason: 'Corrected the weight, as requested.' }
+      payload: { editReason: 'Corrected\u200Bweight' }
     })
 
     expect(statusCode).toBe(statusCodes.badRequest)
     expect(load(result)('.govuk-error-message').text()).toContain(
-      'Reason for editing must only include letters, numbers and spaces'
+      'Reason for editing must not include invisible or formatting characters'
     )
   })
 

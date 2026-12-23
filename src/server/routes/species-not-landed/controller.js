@@ -216,7 +216,12 @@ export const speciesNotLandedSubmitController = {
     }
 
     if (speciesIds.length === 0) {
-      return rerender(noSpeciesSelectedError(), statusCodes.badRequest)
+      return rerender(
+        noSpeciesSelectedError(
+          t('web.catch-not-landed.controller.js.copy.44.1')
+        ),
+        statusCodes.badRequest
+      )
     }
 
     const { errorList, fieldErrorsBySpecies } = validateSpeciesNotLandedWeights(

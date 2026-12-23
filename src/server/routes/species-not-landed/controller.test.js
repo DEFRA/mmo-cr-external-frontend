@@ -102,7 +102,10 @@ describe('#speciesNotLandedSubmitController', () => {
 
     expect(statusCode).toBe(statusCodes.badRequest)
     expect($('.govuk-error-summary').text()).toContain(
-      'Select at least one species'
+      'Select whether any catch from this trip will not be landed straight away'
+    )
+    expect($('.govuk-error-message').text()).toContain(
+      'Select whether any catch from this trip will not be landed straight away'
     )
   })
 
@@ -158,7 +161,7 @@ describe('#speciesNotLandedSubmitController', () => {
 
     expect(statusCode).toBe(statusCodes.badRequest)
     expect($('.govuk-error-summary').text()).toContain(
-      'Select at least one species'
+      'Select whether any catch from this trip will not be landed straight away'
     )
   })
 
