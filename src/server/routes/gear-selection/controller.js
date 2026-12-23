@@ -76,15 +76,20 @@ function gearCheckboxItems(
   }))
 }
 
-// Fixed measurements are prefilled from the favourite unless the trip already
-// has a value for them; a blank trip value never hides the saved favourite one.
+// Trip answers take precedence; a blank fixed value keeps its favourite default.
 function defaultMeasurementDetails(journeyState, catalogue) {
   const favourites = getFavouriteGearMeasurements(journeyState)
   const details = { ...journeyState.gearMeasurementDetails }
   for (const gear of catalogue) {
+    const saved = Object.fromEntries(
+      (gear.measurements || [])
+        .filter(({ id }) => favourites[gear.id]?.[id] !== undefined)
+        .map(({ id }) => [id, favourites[gear.id][id]])
+    )
     const fixed = fixedMeasurementValues(gear, favourites[gear.id])
-    if (Object.keys(fixed).length) {
+    if (Object.keys(saved).length) {
       details[gear.id] = {
+        ...saved,
         ...details[gear.id],
         ...fixed,
         ...fixedMeasurementValues(gear, details[gear.id])
@@ -272,37 +277,41 @@ function validateSelectedGearDetails(gearIds, payload, catalogue) {
 
 // Fixed values entered on the trip are saved back to the favourite, and the
 // trip keeps the gear's fixed and per-trip values together.
-function gearMeasurementsWithFixed(
+async function gearMeasurementsWithFixed(
   request,
   gearIds,
   catalogue,
   measurementDetails
 ) {
-  return Object.fromEntries(
-    gearIds.flatMap((gearId) => {
-      const gear = catalogue.find((item) => item.id === gearId)
-      if (gearId === 'pots' || !gear?.measurements?.length) {
-        return []
-      }
-      const values = measurementDetails[gearId] || {}
-      saveFavouriteGearMeasurements(
-        request,
-        gearId,
-        fixedMeasurementValues(gear, values)
-      )
-      const favourite = getFavouriteGearMeasurements(getJourneyState(request))
-      return [
-        [
-          gearId,
-          { ...fixedMeasurementValues(gear, favourite[gearId]), ...values }
-        ]
-      ]
-    })
-  )
+  const entries = []
+  for (const gearId of gearIds) {
+    const gear = catalogue.find((item) => item.id === gearId)
+    if (gearId === 'pots' || !gear?.measurements?.length) {
+      continue
+    }
+    const values = measurementDetails[gearId] || {}
+    await saveFavouriteGearMeasurements(
+      request,
+      gearId,
+      fixedMeasurementValues(gear, values)
+    )
+    const favourite = getFavouriteGearMeasurements(getJourneyState(request))
+    entries.push([
+      gearId,
+      { ...fixedMeasurementValues(gear, favourite[gearId]), ...values }
+    ])
+  }
+  return Object.fromEntries(entries)
 }
 
-function saveSelectedGears(request, gearIds, catalogue, currentState, details) {
-  const measurementDetailsByGearId = gearMeasurementsWithFixed(
+async function saveSelectedGears(
+  request,
+  gearIds,
+  catalogue,
+  currentState,
+  details
+) {
+  const measurementDetailsByGearId = await gearMeasurementsWithFixed(
     request,
     gearIds,
     catalogue,
@@ -415,7 +424,7 @@ export const gearSelectionSubmitController = {
       })
     }
 
-    saveSelectedGears(request, gearIds, catalogue, currentState, details)
+    await saveSelectedGears(request, gearIds, catalogue, currentState, details)
 
     const nextPath =
       request.query?.return === '/check-answers'

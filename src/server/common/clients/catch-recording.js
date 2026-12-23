@@ -158,13 +158,17 @@ function favouriteOperations(request, { resource, label, idField, field }) {
         field
       )
     },
-    async add({ vesselId, [idField]: id, correlationId }) {
+    async add({ vesselId, [idField]: id, correlationId, measurements }) {
       requireFavouriteId(id)
       const result = requireFavourites(
         await request(listPath(vesselId), {
           route: listRoute,
           method: 'POST',
-          payload: { [idField]: id },
+          payload: {
+            [idField]: id,
+            ...(resource === 'gears' &&
+              measurements !== undefined && { measurements })
+          },
           correlationId,
           vesselProfile: label
         }),
@@ -175,6 +179,24 @@ function favouriteOperations(request, { resource, label, idField, field }) {
         throw Boom.badGateway(
           `Catch Recording Service did not return the added favourite ${label}`
         )
+      }
+      if (resource === 'gears' && measurements !== undefined) {
+        const saved = result.favouriteGearMeasurements[id] || []
+        if (
+          saved.length !== measurements.length ||
+          measurements.some(
+            ({ characteristicId, value }) =>
+              !saved.some(
+                (item) =>
+                  item.characteristicId === characteristicId &&
+                  item.value === value
+              )
+          )
+        ) {
+          throw Boom.badGateway(
+            'Catch Recording Service did not return the saved gear measurements'
+          )
+        }
       }
       return result
     },

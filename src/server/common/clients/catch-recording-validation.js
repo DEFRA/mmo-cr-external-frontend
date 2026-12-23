@@ -309,6 +309,33 @@ export function requireFavourites(body, vesselId, field) {
       'Catch Recording Service returned invalid vessel favourites'
     )
   }
+  if (field === 'favouriteGearIds') {
+    const measurements = body.favouriteGearMeasurements
+    const valid =
+      measurements &&
+      typeof measurements === 'object' &&
+      !Array.isArray(measurements) &&
+      Object.entries(measurements).every(([gearId, items]) => {
+        if (!body[field].includes(gearId) || !Array.isArray(items)) {
+          return false
+        }
+        const ids = items.map((item) => item?.characteristicId)
+        return (
+          isArrayOf(ids, isNonEmptyString) &&
+          hasUniqueValues(ids) &&
+          items.every(({ value }) =>
+            typeof value === 'number'
+              ? Number.isFinite(value)
+              : typeof value === 'boolean' || isNonEmptyString(value)
+          )
+        )
+      })
+    if (!valid) {
+      throw Boom.badGateway(
+        'Catch Recording Service returned invalid vessel favourites'
+      )
+    }
+  }
   return body
 }
 

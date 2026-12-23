@@ -22,7 +22,11 @@ describe.each([
 ])(
   'Vessel favourite %s API client',
   (resource, singular, plural, idField, field) => {
-    const favourites = { vesselId: 'vessel-1', [field]: ['item-1'] }
+    const favourites = {
+      vesselId: 'vessel-1',
+      [field]: ['item-1'],
+      ...(resource === 'gears' && { favouriteGearMeasurements: {} })
+    }
     test.each([
       [`listFavourite${plural}`, 'GET', '', undefined],
       [`addFavourite${singular}`, 'POST', '', { [idField]: 'item-1' }],
@@ -95,7 +99,10 @@ describe.each([
     })
 
     test('Should reject an add response that omits the requested gear', async () => {
-      const { client } = setup({ vesselId: 'vessel-1', [field]: [] })
+      const { client } = setup({
+        ...favourites,
+        [field]: []
+      })
       await expect(
         client[`addFavourite${singular}`]({
           vesselId: 'vessel-1',
@@ -118,6 +125,57 @@ describe.each([
         expect(fetchFn).not.toHaveBeenCalled()
       }
     )
+
+    describe('Favourite gear measurements', () => {
+      const measurements = [{ characteristicId: 'mesh', value: 80 }]
+      const response = {
+        vesselId: 'vessel-1',
+        favouriteGearIds: ['item-1'],
+        favouriteGearMeasurements: { 'item-1': measurements }
+      }
+
+      test('Should send and receive favourite gear measurements', async () => {
+        const { client, fetchFn } = setup(response)
+        await expect(
+          client.addFavouriteGear({
+            vesselId: 'vessel-1',
+            gearId: 'item-1',
+            measurements
+          })
+        ).resolves.toEqual(response)
+        expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toEqual({
+          gearId: 'item-1',
+          measurements
+        })
+      })
+
+      test('Should reject an add response that does not contain the saved measurements', async () => {
+        const { client } = setup({ ...response, favouriteGearMeasurements: {} })
+        await expect(
+          client.addFavouriteGear({
+            vesselId: 'vessel-1',
+            gearId: 'item-1',
+            measurements
+          })
+        ).rejects.toMatchObject({ output: { statusCode: 502 } })
+      })
+
+      test.each([
+        undefined,
+        [],
+        { 'other-gear': measurements },
+        { 'item-1': [{ characteristicId: 'mesh' }] },
+        { 'item-1': [measurements[0], measurements[0]] }
+      ])('Should reject invalid saved measurements %j', async (saved) => {
+        const { client } = setup({
+          ...response,
+          favouriteGearMeasurements: saved
+        })
+        await expect(
+          client.listFavouriteGears({ vesselId: 'vessel-1' })
+        ).rejects.toMatchObject({ output: { statusCode: 502 } })
+      })
+    })
 
     test.each([401, 403, 404, 422, 503])(
       'Should surface upstream status %s without a successful fallback',

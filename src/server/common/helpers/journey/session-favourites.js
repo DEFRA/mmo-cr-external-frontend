@@ -16,6 +16,24 @@ function vesselInput(request) {
   return { ...catchRecordService(request), vesselId }
 }
 
+function gearMeasurementsById(result) {
+  return Object.fromEntries(
+    Object.entries(result.favouriteGearMeasurements).map(([gearId, values]) => [
+      gearId,
+      Object.fromEntries(
+        values.map(({ characteristicId, value }) => [characteristicId, value])
+      )
+    ])
+  )
+}
+
+function gearMeasurementPayload(values) {
+  return Object.entries(values).map(([characteristicId, value]) => ({
+    characteristicId,
+    value
+  }))
+}
+
 export async function loadFavouriteGears(request) {
   if (!liveCatchRecords()) {
     return getJourneyState(request)
@@ -31,27 +49,46 @@ export async function loadFavouriteGears(request) {
   const result = await client.listFavouriteGears(input)
   return setJourneyState(request, {
     favouriteGearIds: result.favouriteGearIds,
-    favouriteGearMeasurements: state.favouriteGearMeasurements ?? {}
+    favouriteGearMeasurements: gearMeasurementsById(result)
   })
 }
 
-export async function addFavouriteGear(request, id) {
+export async function addFavouriteGear(request, id, values = {}) {
   if (!liveCatchRecords()) {
     return getJourneyState(request)
   }
   const { client, ...input } = vesselInput(request)
-  const result = await client.addFavouriteGear({ ...input, gearId: id })
+  const result = await client.addFavouriteGear({
+    ...input,
+    gearId: id,
+    ...(Object.keys(values).length && {
+      measurements: gearMeasurementPayload(values)
+    })
+  })
   return setJourneyState(request, {
-    favouriteGearIds: result.favouriteGearIds
+    favouriteGearIds: result.favouriteGearIds,
+    favouriteGearMeasurements: gearMeasurementsById(result)
   })
 }
 
 // Fixed measurements are kept with the favourite so they are only asked once.
-export function saveFavouriteGearMeasurements(request, gearId, values) {
+export async function saveFavouriteGearMeasurements(request, gearId, values) {
   if (!Object.keys(values).length) {
     return getJourneyState(request)
   }
-  const saved = getJourneyState(request).favouriteGearMeasurements || {}
+  const state = getJourneyState(request)
+  const saved = state.favouriteGearMeasurements || {}
+  if (liveCatchRecords()) {
+    if (
+      !state.favouriteGearIds?.includes(gearId) ||
+      Object.entries(values).every(
+        ([id, value]) => saved[gearId]?.[id] === value
+      )
+    ) {
+      return state
+    }
+    return addFavouriteGear(request, gearId, { ...saved[gearId], ...values })
+  }
   return setJourneyState(request, {
     favouriteGearMeasurements: {
       ...saved,
