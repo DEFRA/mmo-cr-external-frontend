@@ -18,7 +18,8 @@ const templatePath = 'edit-catch-record-reason/index'
 // control/format characters. Line breaks from the textarea are collapsed to a single space first.
 const EDIT_REASON_MAX_LENGTH = 200
 const EDIT_REASON_PATTERN = /^[^\p{C}]+$/u
-const EDIT_REASON_LINE_BREAKS = /\s*[\r\n\t]+\s*/g
+const EDIT_REASON_WHITESPACE = /\s+/g
+const EDIT_REASON_LINE_BREAKS = /[\r\n\t]/
 const defaultPageTitle = () =>
   t('web.edit-catch-record-reason.controller.js.copy.18.1')
 const lateRecordPageTitle = () =>
@@ -157,8 +158,12 @@ export const editCatchRecordReasonSubmitController = {
       }),
       payload: Joi.object({
         editReason: Joi.string()
-          .replace(EDIT_REASON_LINE_BREAKS, ' ')
           .trim()
+          .custom((value) =>
+            value.replace(EDIT_REASON_WHITESPACE, (whitespace) =>
+              EDIT_REASON_LINE_BREAKS.test(whitespace) ? ' ' : whitespace
+            )
+          )
           .min(1)
           .max(EDIT_REASON_MAX_LENGTH)
           .pattern(EDIT_REASON_PATTERN)

@@ -189,6 +189,29 @@ describe('#editCatchRecordReasonSubmitController', () => {
     expect(statusCode).toBe(303)
   })
 
+  test('Should apply the length limit after collapsing whitespace around line breaks', async () => {
+    const { statusCode } = await server.inject({
+      method: 'POST',
+      url: '/records/submitted-1/edit-reason',
+      payload: { editReason: `${'a'.repeat(198)} \r\n\t b` }
+    })
+
+    expect(statusCode).toBe(303)
+  })
+
+  test('Should reject a long run of spaces without a line break', async () => {
+    const { statusCode, result } = await server.inject({
+      method: 'POST',
+      url: '/records/submitted-1/edit-reason',
+      payload: { editReason: `a${' '.repeat(20000)}b` }
+    })
+
+    expect(statusCode).toBe(statusCodes.badRequest)
+    expect(load(result)('.govuk-error-message').text()).toContain(
+      'Enter a reason for editing this catch record (200 characters or fewer)'
+    )
+  })
+
   test('Should reject a reason with characters the Catch Recording API does not accept', async () => {
     const { statusCode, result } = await server.inject({
       method: 'POST',
