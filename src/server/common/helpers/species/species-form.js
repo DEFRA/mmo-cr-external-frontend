@@ -47,9 +47,9 @@ export function speciesWeightFromPayload(payload, field, speciesOption) {
   )
 }
 
-export function noSpeciesSelectedError() {
-  const errorText = t('speciesSelection.error.selectAtLeastOne')
-
+export function noSpeciesSelectedError(
+  errorText = t('speciesSelection.error.selectAtLeastOne')
+) {
   return {
     errorSummary: {
       titleText: t('common.errorSummary.title'),

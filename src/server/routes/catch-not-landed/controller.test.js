@@ -23,7 +23,7 @@ describe('#catchNotLandedController', () => {
 
     expect(result).toEqual(
       expect.stringContaining(
-        'Is there any catch you won\u2019t be landing straight away? |'
+        'Is there any catch from this trip that you will not be landing straight away? |'
       )
     )
     expect(statusCode).toBe(statusCodes.ok)
@@ -38,7 +38,7 @@ describe('#catchNotLandedController', () => {
 
     expect($('h1')).toHaveLength(1)
     expect($('h1').text()).toContain(
-      'Is there any catch you won\u2019t be landing straight away?'
+      'Is there any catch from this trip that you will not be landing straight away?'
     )
     expect($('h1 .govuk-caption-l').text().trim()).toBe('New catch record')
   })

@@ -67,8 +67,19 @@ function measurementDefinition(gear, measurementId) {
   return undefined
 }
 
+function favouriteFixedMeasurements(state, gear) {
+  const saved = state.favouriteGearMeasurements?.[gear.id] || {}
+  return Object.fromEntries(
+    (gear.measurements || [])
+      .filter(({ id, fixed }) => fixed && saved[id] !== undefined)
+      .map(({ id }) => [id, saved[id]])
+  )
+}
+
+// Fixed (favourite) and per-trip values are submitted together; trip answers win.
 function gearCharacteristics(state, gear) {
   const measurements = {
+    ...favouriteFixedMeasurements(state, gear),
     ...state.gearMeasurementDetails?.[gear.id],
     ...(gear.id === 'pots' ? state.potsDetails : {})
   }

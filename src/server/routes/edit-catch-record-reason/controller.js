@@ -14,9 +14,12 @@ import {
 } from '../edit-catch-record-review/live-amendment.js'
 
 const templatePath = 'edit-catch-record-reason/index'
-// Mirrors the Catch Recording API edit-start `amendmentReason` contract.
+// Mirrors the Catch Recording API edit-start `amendmentReason` contract: any text except
+// control/format characters. Line breaks from the textarea are collapsed to a single space first.
 const EDIT_REASON_MAX_LENGTH = 200
-const EDIT_REASON_PATTERN = /^[A-Za-z0-9 ]+$/
+const EDIT_REASON_PATTERN = /^[^\p{C}]+$/u
+const EDIT_REASON_WHITESPACE = /\s+/g
+const EDIT_REASON_LINE_BREAKS = /[\r\n\t]/
 const defaultPageTitle = () =>
   t('web.edit-catch-record-reason.controller.js.copy.18.1')
 const lateRecordPageTitle = () =>
@@ -156,6 +159,11 @@ export const editCatchRecordReasonSubmitController = {
       payload: Joi.object({
         editReason: Joi.string()
           .trim()
+          .custom((value) =>
+            value.replace(EDIT_REASON_WHITESPACE, (whitespace) =>
+              EDIT_REASON_LINE_BREAKS.test(whitespace) ? ' ' : whitespace
+            )
+          )
           .min(1)
           .max(EDIT_REASON_MAX_LENGTH)
           .pattern(EDIT_REASON_PATTERN)

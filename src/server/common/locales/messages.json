@@ -1784,10 +1784,10 @@
     }
   },
   "editReason.error.invalidCharacters": {
-    "comment": "Validation error when the edit reason contains characters other than letters, numbers and spaces.",
-    "en": "Reason for editing must only include letters, numbers and spaces",
+    "comment": "Validation error when the edit reason contains invisible control or formatting characters.",
+    "en": "Reason for editing must not include invisible or formatting characters",
     "cy": {
-      "value": "Rhaid i’r rheswm dros olygu gynnwys llythrennau, rhifau a bylchau yn unig",
+      "value": "Rhaid i’r rheswm dros olygu beidio â chynnwys nodau anweledig neu nodau fformatio",
       "state": "needs_review"
     }
   },
@@ -5489,9 +5489,9 @@
   },
   "web.catch-not-landed.controller.js.copy.14.1": {
     "comment": "User-facing text from src/server/routes/catch-not-landed/controller.js at line 14. Welsh translation requires professional review.",
-    "en": "Is there any catch you won’t be landing straight away?",
+    "en": "Is there any catch from this trip that you will not be landing straight away?",
     "cy": {
-      "value": "Oes unrhyw ddalfa na fyddwch yn ei glanio’n syth?",
+      "value": "Oes unrhyw ddalfa o’r daith hon na fyddwch yn ei glanio’n syth?",
       "state": "needs_review"
     }
   },

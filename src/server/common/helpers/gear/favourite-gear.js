@@ -83,9 +83,58 @@ function migratedGearId(id, catalogue) {
   return matches.length === 1 ? matches[0].id : undefined
 }
 
+function appliesToBand(entry, vesselLengthBand) {
+  return (
+    !vesselLengthBand ||
+    !Array.isArray(entry.vesselLengthApplicability) ||
+    entry.vesselLengthApplicability.includes(vesselLengthBand)
+  )
+}
+
+// Only the canonical view says which measurements are fixed (asked once, when the
+// gear is added to favourites) rather than per-trip (asked each time it is used).
+function fixedMeasurementIdsByGear(canonicalItems, vesselLengthBand) {
+  return new Map(
+    canonicalItems.map((gear) => [
+      gear.id,
+      new Set(
+        (gear.applicableCharacteristics || [])
+          .filter(
+            (entry) => entry.fixed && appliesToBand(entry, vesselLengthBand)
+          )
+          .map((entry) => entry.characteristicId)
+      )
+    ])
+  )
+}
+
+function withFixedMeasurements(gear, fixedIds = new Set()) {
+  return {
+    ...gear,
+    measurements: (gear.measurements || []).map((measurement) => ({
+      ...measurement,
+      fixed: fixedIds.has(measurement.id)
+    }))
+  }
+}
+
+async function referenceGears(filters) {
+  const [mobile, canonical] = await Promise.all([
+    client.getGears(filters),
+    client.getGears({ view: 'canonical' })
+  ])
+  const fixedIds = fixedMeasurementIdsByGear(
+    canonical.items,
+    mobile.context?.vesselLengthBand
+  )
+  return mobile.items.map((gear) =>
+    withFixedMeasurements(gear, fixedIds.get(gear.id))
+  )
+}
+
 export async function getGearCatalogue(filters = {}) {
   try {
-    const { items } = await client.getGears(filters)
+    const items = await referenceGears(filters)
     const catalogue =
       !config.get('catchRecording.enabled') &&
       legacyPotsOption &&
@@ -146,12 +195,31 @@ export function getFavouriteGearMeasurements(journeyState) {
   return journeyState?.favouriteGearMeasurements || {}
 }
 
+const hasValue = (values, id) =>
+  values?.[id] !== undefined && values[id] !== null && values[id] !== ''
+
+export function fixedMeasurementsOf(option) {
+  return (option?.measurements || []).filter(({ fixed }) => fixed)
+}
+
+// Fixed measurements the favourite has no saved value for yet.
+export function missingFixedMeasurements(option, favouriteValues) {
+  return fixedMeasurementsOf(option).filter(
+    ({ id }) => !hasValue(favouriteValues, id)
+  )
+}
+
+export function fixedMeasurementValues(option, values) {
+  return Object.fromEntries(
+    fixedMeasurementsOf(option)
+      .filter(({ id }) => hasValue(values, id))
+      .map(({ id }) => [id, values[id]])
+  )
+}
+
 export function formatGearMeasurements(option, values) {
-  return (option?.measurements || [])
-    .filter(
-      ({ id }) =>
-        values?.[id] !== undefined && values[id] !== null && values[id] !== ''
-    )
+  return fixedMeasurementsOf(option)
+    .filter(({ id }) => hasValue(values, id))
     .map(({ id, label }) =>
       t('catchRecord.gear.measurement.summary', { label, value: values[id] })
     )

@@ -176,16 +176,52 @@ describe('#editCatchRecordReasonSubmitController', () => {
     expect(statusCode).toBe(303)
   })
 
-  test('Should reject a reason with characters the Catch Recording API does not accept', async () => {
+  test('Should accept a reason containing special characters and line breaks', async () => {
+    const { statusCode } = await server.inject({
+      method: 'POST',
+      url: '/records/submitted-1/edit-reason',
+      payload: {
+        editReason:
+          "@Corrected the weight (cod), as requested by MMO's office.\r\nRef #12/12"
+      }
+    })
+
+    expect(statusCode).toBe(303)
+  })
+
+  test('Should apply the length limit after collapsing whitespace around line breaks', async () => {
+    const { statusCode } = await server.inject({
+      method: 'POST',
+      url: '/records/submitted-1/edit-reason',
+      payload: { editReason: `${'a'.repeat(198)} \r\n\t b` }
+    })
+
+    expect(statusCode).toBe(303)
+  })
+
+  test('Should reject a long run of spaces without a line break', async () => {
     const { statusCode, result } = await server.inject({
       method: 'POST',
       url: '/records/submitted-1/edit-reason',
-      payload: { editReason: 'Corrected the weight, as requested.' }
+      payload: { editReason: `a${' '.repeat(20000)}b` }
     })
 
     expect(statusCode).toBe(statusCodes.badRequest)
     expect(load(result)('.govuk-error-message').text()).toContain(
-      'Reason for editing must only include letters, numbers and spaces'
+      'Enter a reason for editing this catch record (200 characters or fewer)'
+    )
+  })
+
+  test('Should reject a reason with characters the Catch Recording API does not accept', async () => {
+    const { statusCode, result } = await server.inject({
+      method: 'POST',
+      url: '/records/submitted-1/edit-reason',
+      payload: { editReason: 'Corrected\u200Bweight' }
+    })
+
+    expect(statusCode).toBe(statusCodes.badRequest)
+    expect(load(result)('.govuk-error-message').text()).toContain(
+      'Reason for editing must not include invisible or formatting characters'
     )
   })
 

@@ -322,6 +322,75 @@ describe('#addGearSubmitController', () => {
     ])
   })
 
+  test('Should ask only the fixed measurements when adding gear to favourites and prefill them on the trip', async () => {
+    restoreGearsReferenceDataMock()
+    mockGearsReferenceData({ fixedMeasurementIds: ['meshSize'] })
+    const addResponse = await server.inject({
+      method: 'POST',
+      url: '/add-gear',
+      payload: { gear: 'Bottom otter trawl' },
+      headers: {
+        cookie: await cookieWithoutFavourite(server, 'bottom-otter-trawl')
+      }
+    })
+    let cookie = nextCookie(addResponse)
+    expect(addResponse.statusCode).toBe(303)
+    expect(addResponse.headers.location).toBe('/add-gear?step=measurements')
+
+    const form = await server.inject({
+      method: 'GET',
+      url: '/add-gear?step=measurements',
+      headers: { cookie }
+    })
+    const $form = load(form.result)
+    expect($form('h1').text()).toContain(
+      'Enter the measurements for bottom otter trawl'
+    )
+    expect(
+      $form('form input')
+        .map((_i, el) => $form(el).attr('name'))
+        .get()
+    ).toEqual(['meshSize'])
+
+    const missing = await server.inject({
+      method: 'POST',
+      url: '/add-gear?step=measurements',
+      payload: { meshSize: '' },
+      headers: { cookie }
+    })
+    expect(missing.statusCode).toBe(statusCodes.badRequest)
+    expect(load(missing.result)('.govuk-error-summary').text()).toContain(
+      'Enter the mesh size, in millimetres'
+    )
+
+    const saved = await server.inject({
+      method: 'POST',
+      url: '/add-gear?step=measurements',
+      payload: { meshSize: '80' },
+      headers: { cookie }
+    })
+    cookie = nextCookie(saved, cookie)
+    expect(saved.statusCode).toBe(303)
+    expect(saved.headers.location).toBe('/gear-selection')
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: '/gear-selection',
+      headers: { cookie }
+    })
+    const $ = load(result)
+    expect(
+      $('input[id^="bottom-otter-trawl-"]')
+        .map((_i, el) => $(el).attr('id'))
+        .get()
+    ).toEqual([
+      'bottom-otter-trawl-meshSize',
+      'bottom-otter-trawl-numberOfTrawlNets'
+    ])
+    expect($('#bottom-otter-trawl-meshSize').val()).toBe('80')
+    expect($('#bottom-otter-trawl-numberOfTrawlNets').val()).toBeUndefined()
+  })
+
   test('Should honour a return query when adding gear to favourites', async () => {
     const addResponse = await server.inject({
       method: 'POST',
