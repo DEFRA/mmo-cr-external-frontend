@@ -23,6 +23,10 @@ describe('#initialiseCatchSubmission', () => {
     expect(form.querySelector('input').disabled).toBe(false)
     expect(form.dispatchEvent(second)).toBe(false)
 
+    window.dispatchEvent(new Event('pageshow'))
+    expect(button.disabled).toBe(true)
+    expect(status.hidden).toBe(false)
+
     const pageshow = new Event('pageshow')
     Object.defineProperty(pageshow, 'persisted', { value: true })
     window.dispatchEvent(pageshow)
@@ -47,5 +51,14 @@ describe('#initialiseCatchSubmission', () => {
 
     expect(form.querySelector('button').disabled).toBe(false)
     expect(form.querySelector('[role="status"]').hidden).toBe(true)
+  })
+
+  test.each([
+    '',
+    '<form data-catch-submission-form><p data-catch-submission-status></p></form>',
+    '<form data-catch-submission-form><button type="submit">Submit</button></form>'
+  ])('does not initialise without the complete submission form', (html) => {
+    document.body.innerHTML = html
+    expect(() => initialiseCatchSubmission()).not.toThrow()
   })
 })

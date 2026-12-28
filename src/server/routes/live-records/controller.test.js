@@ -3727,6 +3727,66 @@ describe('Live catch records and section persistence', () => {
     ).toBe(false)
   })
 
+  test.each(['expired claim', 'cache failure'])(
+    'Should confirm a successful submission despite %s publishing its result',
+    async (failure) => {
+      await seed({
+        ...recordJourney(record),
+        submissionKey: 'review-key',
+        submissionVersion: 5
+      })
+      const complete = vi
+        .spyOn(server.app.submissionCoordinator, 'complete')
+        .mockImplementation(async () => {
+          if (failure === 'cache failure') {
+            throw new Error('cache unavailable')
+          }
+          return false
+        })
+      try {
+        const response = await call('POST', '/check-answers', {
+          submissionKey: 'review-key'
+        })
+        expect(response.statusCode).toBe(303)
+        expect(response.headers.location).toBe('/confirmation')
+        expect(complete).toHaveBeenCalledOnce()
+        expect(
+          fetchMock.mock.calls.filter(([url]) => url.endsWith('/submission'))
+        ).toHaveLength(1)
+        const confirmation = await call('GET', '/confirmation')
+        expect(confirmation.statusCode).toBe(200)
+        expect(confirmation.result).toContain(record.catchRecordReference)
+      } finally {
+        complete.mockRestore()
+      }
+    }
+  )
+
+  test('Should preserve the original submission error when releasing the claim fails', async () => {
+    await seed({
+      ...recordJourney(record),
+      submissionKey: 'review-key',
+      submissionVersion: 4
+    })
+    const release = vi
+      .spyOn(server.app.submissionCoordinator, 'release')
+      .mockRejectedValueOnce(new Error('cache unavailable'))
+    try {
+      const response = await call('POST', '/check-answers', {
+        submissionKey: 'review-key'
+      })
+      expect(response.statusCode).toBe(409)
+      expect(release).toHaveBeenCalledOnce()
+      expect(
+        fetchMock.mock.calls.some(([, options]) =>
+          ['PUT', 'POST'].includes(options.method)
+        )
+      ).toBe(false)
+    } finally {
+      release.mockRestore()
+    }
+  })
+
   test('Should not submit if submission coordination is unavailable', async () => {
     await seed({
       ...recordJourney(record),
@@ -3744,6 +3804,29 @@ describe('Live catch records and section persistence', () => {
       expect(fetchMock).not.toHaveBeenCalled()
     } finally {
       claimSpy.mockRestore()
+    }
+  })
+
+  test('Should reject an invalid stored submission state', async () => {
+    await seed({
+      ...recordJourney(record),
+      submissionKey: 'review-key',
+      submissionVersion: 5
+    })
+    const coordinator = server.app.submissionCoordinator
+    const claim = vi.spyOn(coordinator, 'claim').mockResolvedValue(undefined)
+    const get = vi.spyOn(coordinator, 'get').mockResolvedValue({
+      status: 'invalid'
+    })
+    try {
+      const response = await call('POST', '/check-answers', {
+        submissionKey: 'review-key'
+      })
+      expect(response.statusCode).toBe(500)
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      claim.mockRestore()
+      get.mockRestore()
     }
   })
 

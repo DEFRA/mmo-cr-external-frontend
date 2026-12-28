@@ -29,10 +29,11 @@ const CODE_PATH = '/sign-in/code'
 const MAX_EMAIL_LENGTH = 254
 const MAX_PASSWORD_LENGTH = 256
 const MAX_CODE_LENGTH = 16
+const INVALID_CODE_KEY = 'signIn.error.invalidCode'
 
 const failureMessageKeys = {
   [signInFailure.invalidCredentials]: 'signIn.error.invalidCredentials',
-  [signInFailure.invalidCode]: 'signIn.error.invalidCode',
+  [signInFailure.invalidCode]: INVALID_CODE_KEY,
   [signInFailure.tooManyCodeAttempts]: 'signIn.error.tooManyCodeAttempts',
   [signInFailure.expired]: 'signIn.error.expired',
   [signInFailure.cancelled]: 'signIn.error.cancelled',
@@ -260,7 +261,7 @@ export const signInCodeSubmitController = {
     if (!code || code.length > MAX_CODE_LENGTH) {
       return codeView(request, h, {
         fieldErrors: {
-          code: t(code ? 'signIn.error.invalidCode' : 'signIn.error.code.empty')
+          code: t(code ? INVALID_CODE_KEY : 'signIn.error.code.empty')
         }
       }).code(statusCodes.badRequest)
     }
@@ -275,7 +276,7 @@ export const signInCodeSubmitController = {
 
       if (error?.reason === signInFailure.invalidCode) {
         return codeView(request, h, {
-          fieldErrors: { code: t('signIn.error.invalidCode') }
+          fieldErrors: { code: t(INVALID_CODE_KEY) }
         }).code(statusCodes.badRequest)
       }
 
