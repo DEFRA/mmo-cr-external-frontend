@@ -9,35 +9,35 @@
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
       {% if notice %}
-        {{ govukNotificationBanner({ type: "success", text: notice }) }}
+        {{ govukNotificationBanner({ type: "success", titleText: t('govuk.notificationBanner.success'), text: notice }) }}
       {% endif %}
 
       <p class="govuk-body">
-        We have sent a code to {{ sentTo if sentTo else "your email address" }}.
+        {{ t('signIn.code.sentTo', { destination: sentTo }) if sentTo else t('signIn.code.sentToEmail') }}
       </p>
 
       <form method="post" action="/sign-in/code" novalidate>
         {{ govukInput({
-          label: { text: "Enter the code" },
-          hint: { text: "The code is " + codeLength + " digits long" } if codeLength,
+          label: { text: t('signIn.error.code.empty') },
+          hint: { text: t('signIn.code.length', { count: codeLength }) } if codeLength,
           id: "code",
           name: "code",
           inputmode: "numeric",
           autocomplete: "one-time-code",
           spellcheck: false,
           classes: "govuk-input--width-10",
-          errorMessage: { text: fieldErrors.code } if fieldErrors.code
+          errorMessage: { text: fieldErrors.code, visuallyHiddenText: t('govuk.errorMessage.visuallyHiddenText') } if fieldErrors.code
         }) }}
 
-        {{ govukButton({ text: "Continue" }) }}
+        {{ govukButton({ text: t('common.button.continue') }) }}
       </form>
 
       <form method="post" action="/sign-in/code/resend">
-        {{ govukButton({ text: "Send a new code", classes: "govuk-button--secondary" }) }}
+        {{ govukButton({ text: t('forgottenPassword.code.button.resend'), classes: "govuk-button--secondary" }) }}
       </form>
 
       <p class="govuk-body">
-        <a class="govuk-link" href="/sign-in">Use a different email address</a>
+        <a class="govuk-link" href="/sign-in">{{ t('signIn.code.differentEmail') }}</a>
       </p>
     </div>
   </div>

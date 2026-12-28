@@ -134,21 +134,29 @@ function resolveSelectedArea(journeyState, restoredArea, nearbyAreaCodes) {
   return nearbyAreaCodes.includes(restoredArea) ? restoredArea : 'other'
 }
 
+function savedAlternativeArea(journeyState, restoredArea, selectedArea) {
+  if (selectedArea !== 'other') {
+    return ''
+  }
+  return restoredArea || journeyState.alternativeStatisticalArea || ''
+}
+
 async function viewContext(request, overrides = {}) {
   const journeyState = getJourneyState(request)
   const gearContext = gearPageContext(request)
   const portCoordinate = departurePortCoordinate(journeyState)
   const nearbyAreaCodes = portCoordinate ? closestSubareas(portCoordinate) : []
   const restoredArea = restoredAreaCode(journeyState)
-  const selectedArea = resolveSelectedArea(
-    journeyState,
-    restoredArea,
-    nearbyAreaCodes
+  // Submitted values (e.g. on validation errors) take precedence over saved state
+  const selectedArea = Object.hasOwn(overrides, 'selectedArea')
+    ? overrides.selectedArea
+    : resolveSelectedArea(journeyState, restoredArea, nearbyAreaCodes)
+  const alternativeStatisticalArea = Object.hasOwn(
+    overrides,
+    'alternativeStatisticalArea'
   )
-  const alternativeStatisticalArea =
-    selectedArea === 'other'
-      ? restoredArea || journeyState.alternativeStatisticalArea || ''
-      : ''
+    ? overrides.alternativeStatisticalArea
+    : savedAlternativeArea(journeyState, restoredArea, selectedArea)
 
   return {
     ...(await statisticalAreaContent(journeyState, {
@@ -225,6 +233,7 @@ async function handleManualAreaSubmission(request, h) {
           fieldErrors: {
             alternativeStatisticalArea: subrectangleFormatErrorText()
           },
+          selectedArea: 'other',
           alternativeStatisticalArea: submitted
         })
       )
@@ -253,6 +262,7 @@ async function handleManualAreaSubmission(request, h) {
           fieldErrors: {
             alternativeStatisticalArea: subrectangleErrorText()
           },
+          selectedArea: 'other',
           alternativeStatisticalArea: submitted
         })
       )

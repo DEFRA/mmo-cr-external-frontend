@@ -197,7 +197,7 @@ describe('#editCatchRecordReviewController', () => {
         .map((_, el) => $(el).text().trim())
         .get()
     ).toEqual([
-      'Trips details',
+      'Trip details',
       'Gear used',
       'Species caught',
       'Species not landed'
@@ -259,7 +259,7 @@ describe('#editCatchRecordReviewController', () => {
       $('h2.govuk-heading-l')
         .map((_, el) => $(el).text().trim())
         .get()
-    ).not.toContain('Trips details Trips details')
+    ).not.toContain('Trip details Trip details')
     expect($('.govuk-button').text().trim()).toBe(
       'Accept and submit trip details'
     )

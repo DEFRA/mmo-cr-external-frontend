@@ -16,7 +16,7 @@
           type: "email",
           autocomplete: "username",
           value: email,
-          errorMessage: { text: fieldErrors.email } if fieldErrors.email
+          errorMessage: { text: fieldErrors.email, visuallyHiddenText: t('govuk.errorMessage.visuallyHiddenText') } if fieldErrors.email
         }) }}
 
         {{ govukInput({
@@ -25,7 +25,7 @@
           name: "password",
           type: "password",
           autocomplete: "current-password",
-          errorMessage: { text: fieldErrors.password } if fieldErrors.password
+          errorMessage: { text: fieldErrors.password, visuallyHiddenText: t('govuk.errorMessage.visuallyHiddenText') } if fieldErrors.password
         }) }}
 
         {{ govukButton({ text: t('signIn.button') }) }}

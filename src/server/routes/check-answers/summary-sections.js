@@ -79,7 +79,7 @@ export function tripsDetailsSection(
       ? '/statistical-area-other'
       : '/statistical-area'
   return {
-    heading: 'Trips details',
+    heading: 'Trip details',
     rows: [
       {
         key: 'Vessel',

@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    maxWorkers: 2,
     clearMocks: true,
     setupFiles: ['./test-helpers/setup-signed-in.js'],
     env: {

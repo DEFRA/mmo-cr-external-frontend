@@ -18,10 +18,7 @@ import {
   getGearCatalogue,
   migrateGearJourneyState
 } from '#/server/common/helpers/gear/favourite-gear.js'
-import {
-  isBlankMeasurement,
-  validateMeasurement
-} from '#/server/common/helpers/gear/measurement-validation.js'
+import { validateMeasurement } from '#/server/common/helpers/gear/measurement-validation.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import {
   loadFavouriteGears,
@@ -203,12 +200,6 @@ function validateGearMeasurements(gearIds, payload, catalogue) {
     for (const measurement of measurements) {
       const fieldName = measurementFieldName(gearId, measurement.id)
       const rawValue = payload[fieldName]
-
-      // Unlike Pots (mandatory), these generalised fields are optional -
-      // only validate the format when the user has actually entered something.
-      if (isBlankMeasurement(rawValue)) {
-        continue
-      }
 
       const { value, error } = validateMeasurement(rawValue, measurement)
 

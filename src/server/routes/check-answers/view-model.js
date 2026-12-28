@@ -420,7 +420,7 @@ function readOnlyViewModel(context) {
   return {
     sections: [
       {
-        heading: 'Trips details',
+        heading: 'Trip details',
         rows: [...base.sections[0].rows, ...readOnlyAreaRows(base.gearGroups)]
       },
       {

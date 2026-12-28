@@ -1,4 +1,5 @@
 import { load } from 'cheerio'
+import { JSDOM } from 'jsdom'
 
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
@@ -233,6 +234,51 @@ describe('#statisticalAreaController', () => {
     const $ = load(result)
 
     expect($('.app-offline-map').attr('data-selected-area')).toBe('38f02')
+  })
+
+  test('Should submit only Other when a saved map area is present', async () => {
+    const cookie = await withDeparturePort(server, 'hastings')
+    const selected = await server.inject({
+      method: 'POST',
+      url: '/statistical-area',
+      headers: { cookie },
+      payload: { statisticalArea: '38f02' }
+    })
+    const updatedCookie =
+      selected.headers['set-cookie']?.[0]?.split(';')[0] || cookie
+    const url = '/statistical-area?return=/check-answers'
+    const page = await server.inject({
+      method: 'GET',
+      url,
+      headers: { cookie: updatedCookie }
+    })
+    const dom = new JSDOM(page.result, { url: `http://localhost${url}` })
+    const document = dom.window.document
+    const mapInput = document.querySelector('[data-statistical-area-map-input]')
+    const other = document.querySelector('.app-offline-map__other')
+    mapInput.value = '38f02'
+    mapInput.disabled = false
+
+    expect(other.form).not.toBe(mapInput.form)
+    expect(
+      new dom.window.FormData(mapInput.form).getAll('statisticalArea')
+    ).toEqual(['38f02'])
+    const otherData = new dom.window.FormData(other.form, other)
+    expect(otherData.getAll('statisticalArea')).toEqual(['other'])
+    const response = await server.inject({
+      method: 'POST',
+      url: `${new URL(other.form.action).pathname}${new URL(other.form.action).search}`,
+      headers: {
+        cookie: updatedCookie,
+        'content-type': 'application/x-www-form-urlencoded'
+      },
+      payload: new URLSearchParams(otherData).toString()
+    })
+    expect(response.statusCode).toBe(303)
+    expect(response.headers.location).toBe(
+      '/statistical-area-other?return=/check-answers'
+    )
+    dom.window.close()
   })
 })
 

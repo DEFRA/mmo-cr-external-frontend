@@ -54,7 +54,10 @@ describe('per-gear catch journey', () => {
     const response = await inject('POST', '/gear-selection', {
       gearIds,
       potsHauled: '7',
-      potsInWater: '5'
+      potsInWater: '5',
+      'dredge-numberOfDredges': '2',
+      'dredge-numberOfTimesShot': '3',
+      'seine-nets-meshSize': '100'
     })
     expect(response.statusCode).toBe(303)
     return response
@@ -182,7 +185,7 @@ describe('per-gear catch journey', () => {
     expect($('input[name="confirmAccurate"]')).toHaveLength(0)
     expect($('main button').text()).toContain('Accept and submit trip details')
     expect(
-      $('h2').filter((_, element) => $(element).text() === '1. Trips details')
+      $('h2').filter((_, element) => $(element).text() === '1. Trip details')
     ).toHaveLength(1)
     expect(speciesGroups.eq(1).find('h3').contents().first().text()).toBe(
       'Atlantic cod (COD)'
@@ -286,7 +289,9 @@ describe('per-gear catch journey', () => {
       {
         gearIds: ['pots', 'dredge'],
         potsHauled: '7',
-        potsInWater: '5'
+        potsInWater: '5',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
       }
     )
     expect(added.headers.location).toBe('/statistical-area?gearId=dredge')
@@ -299,7 +304,11 @@ describe('per-gear catch journey', () => {
     const removed = await inject(
       'POST',
       '/gear-selection?return=/check-answers',
-      { gearIds: 'dredge' }
+      {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
+      }
     )
     expect(removed.headers.location).toBe('/check-answers')
     expect(

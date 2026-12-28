@@ -29,37 +29,20 @@ const CODE_PATH = '/sign-in/code'
 const MAX_EMAIL_LENGTH = 254
 const MAX_PASSWORD_LENGTH = 256
 const MAX_CODE_LENGTH = 16
-
-const messages = {
-  emailEmpty: 'Enter your email address',
-  passwordEmpty: 'Enter your password',
-  invalidCredentials: 'The email address or password you entered is incorrect',
-  locked:
-    'You have tried to sign in too many times. Wait 15 minutes, then try again.',
-  codeEmpty: 'Enter the code',
-  invalidCode: 'The code you entered is incorrect',
-  tooManyCodeAttempts:
-    'You have entered the wrong code too many times. Sign in again.',
-  codeResent: 'We have sent you a new code.',
-  expired: 'Your sign in attempt has timed out. Sign in again.',
-  cancelled: 'Sign in was cancelled. Try again.',
-  unsupported:
-    'You cannot sign in to this service with this account. Contact catchrecording@marinemanagement.org.uk for help.',
-  unavailable: 'Sign in is temporarily unavailable. Try again later.'
-}
+const INVALID_CODE_KEY = 'signIn.error.invalidCode'
 
 const failureMessageKeys = {
-  [signInFailure.invalidCredentials]: 'invalidCredentials',
-  [signInFailure.invalidCode]: 'invalidCode',
-  [signInFailure.tooManyCodeAttempts]: 'tooManyCodeAttempts',
-  [signInFailure.expired]: 'expired',
-  [signInFailure.cancelled]: 'cancelled',
-  [signInFailure.browserRequired]: 'unsupported',
-  [signInFailure.unsupported]: 'unsupported'
+  [signInFailure.invalidCredentials]: 'signIn.error.invalidCredentials',
+  [signInFailure.invalidCode]: INVALID_CODE_KEY,
+  [signInFailure.tooManyCodeAttempts]: 'signIn.error.tooManyCodeAttempts',
+  [signInFailure.expired]: 'signIn.error.expired',
+  [signInFailure.cancelled]: 'signIn.error.cancelled',
+  [signInFailure.browserRequired]: 'signIn.error.unsupported',
+  [signInFailure.unsupported]: 'signIn.error.unsupported'
 }
 
-function failureMessage(reason) {
-  return messages[failureMessageKeys[reason] ?? 'unavailable']
+function failureMessageKey(reason) {
+  return failureMessageKeys[reason] ?? 'signIn.error.unavailable'
 }
 
 function errorViewModel(fieldErrors, summaryError) {
@@ -74,20 +57,23 @@ function errorViewModel(fieldErrors, summaryError) {
   return {
     fieldErrors,
     errorSummary: errorList.length
-      ? { titleText: 'There is a problem', errorList }
+      ? { titleText: t('common.errorSummary.title'), errorList }
       : null
   }
 }
 
 function signInView(request, h, { fieldErrors = {}, error, email } = {}) {
-  const summaryError =
-    error ?? request.yar.flash(SIGN_IN_ERROR_FLASH_KEY).at(-1)
+  let summaryError = error
+  if (summaryError == null) {
+    const flash = request.yar.flash(SIGN_IN_ERROR_FLASH_KEY).at(-1)
+    summaryError = flash?.translationKey ? t(flash.translationKey) : flash
+  }
 
   return h.view('sign-in/index', {
     pageTitle: t('signIn.button'),
     heading: t('signIn.button'),
     backLink: {
-      href: '/guidance',
+      href: '/',
       text: t('header.back')
     },
     email,
@@ -99,11 +85,11 @@ function codeView(request, h, { fieldErrors = {}, notice } = {}) {
   const pending = getPendingSignIn(request)
 
   return h.view('sign-in/code', {
-    pageTitle: 'Check your email',
-    heading: 'Check your email',
+    pageTitle: t('signIn.code.title'),
+    heading: t('signIn.code.title'),
     backLink: {
       href: '/sign-in',
-      text: 'Back'
+      text: t('header.back')
     },
     sentTo: pending?.sentTo,
     codeLength: pending?.codeLength,
@@ -144,7 +130,9 @@ function completeSignIn(request, h, { account, apiTokens }, method) {
 }
 
 function redirectToSignIn(request, h, reason) {
-  request.yar.flash(SIGN_IN_ERROR_FLASH_KEY, failureMessage(reason))
+  request.yar.flash(SIGN_IN_ERROR_FLASH_KEY, {
+    translationKey: failureMessageKey(reason)
+  })
   return h.redirect('/sign-in').code(statusCodes.seeOther)
 }
 
@@ -172,8 +160,8 @@ export const signInController = {
 
 function signInInputProblem(email, password) {
   const fieldErrors = {
-    ...(!email && { email: messages.emailEmpty }),
-    ...(!password && { password: messages.passwordEmpty })
+    ...(!email && { email: t('signIn.error.email.empty') }),
+    ...(!password && { password: t('signIn.error.password.empty') })
   }
 
   if (Object.keys(fieldErrors).length) {
@@ -184,7 +172,7 @@ function signInInputProblem(email, password) {
     email.length > MAX_EMAIL_LENGTH ||
     password.length > MAX_PASSWORD_LENGTH
   ) {
-    return { error: messages.invalidCredentials }
+    return { error: t('signIn.error.invalidCredentials') }
   }
 
   return null
@@ -206,7 +194,7 @@ async function signInFailureResponse(request, h, error, email) {
 
   const unavailable = error?.reason === signInFailure.unavailable
   return signInView(request, h, {
-    error: failureMessage(error?.reason),
+    error: t(failureMessageKey(error?.reason)),
     email
   }).code(unavailable ? statusCodes.serviceUnavailable : statusCodes.badRequest)
 }
@@ -231,9 +219,10 @@ export const signInSubmitController = {
         message: 'LOCKED-OUT',
         logger: request.logger
       })
-      return signInView(request, h, { error: messages.locked, email }).code(
-        statusCodes.tooManyRequests
-      )
+      return signInView(request, h, {
+        error: t('signIn.error.locked'),
+        email
+      }).code(statusCodes.tooManyRequests)
     }
 
     try {
@@ -272,7 +261,7 @@ export const signInCodeSubmitController = {
     if (!code || code.length > MAX_CODE_LENGTH) {
       return codeView(request, h, {
         fieldErrors: {
-          code: code ? messages.invalidCode : messages.codeEmpty
+          code: t(code ? INVALID_CODE_KEY : 'signIn.error.code.empty')
         }
       }).code(statusCodes.badRequest)
     }
@@ -287,7 +276,7 @@ export const signInCodeSubmitController = {
 
       if (error?.reason === signInFailure.invalidCode) {
         return codeView(request, h, {
-          fieldErrors: { code: messages.invalidCode }
+          fieldErrors: { code: t(INVALID_CODE_KEY) }
         }).code(statusCodes.badRequest)
       }
 
@@ -312,7 +301,9 @@ export const signInCodeResendController = {
 
     try {
       await resendSignInCode(request)
-      return codeView(request, h, { notice: messages.codeResent })
+      return codeView(request, h, {
+        notice: t('forgottenPassword.code.resent')
+      })
     } catch (error) {
       logFailure(request, error, 'signInCodeResendController')
       return redirectToSignIn(request, h, error?.reason)

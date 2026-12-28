@@ -11,8 +11,7 @@ const LOG_JOURNEY = 'SESSION'
 const LOG_ENTITY = 'AUTH-GUARD'
 
 export const SIGN_IN_ERROR_FLASH_KEY = 'signInError'
-export const SESSION_EXPIRED_MESSAGE =
-  'Your session has expired. Sign in again to continue.'
+const SESSION_EXPIRED_KEY = 'signIn.error.sessionExpired'
 
 const PUBLIC_PATHS = new Set([
   '/',
@@ -57,7 +56,9 @@ export const authGuard = {
             return h.continue
           }
           signOut(request)
-          request.yar.flash(SIGN_IN_ERROR_FLASH_KEY, SESSION_EXPIRED_MESSAGE)
+          request.yar.flash(SIGN_IN_ERROR_FLASH_KEY, {
+            translationKey: SESSION_EXPIRED_KEY
+          })
           logInfo({
             journey: LOG_JOURNEY,
             entity: LOG_ENTITY,
@@ -91,7 +92,9 @@ export const authGuard = {
             logger: request.logger
           })
           signOut(request)
-          request.yar.flash(SIGN_IN_ERROR_FLASH_KEY, SESSION_EXPIRED_MESSAGE)
+          request.yar.flash(SIGN_IN_ERROR_FLASH_KEY, {
+            translationKey: SESSION_EXPIRED_KEY
+          })
           // No takeover: yar's onPreResponse must still run to save the sign-out.
           return h.redirect('/sign-in').code(statusCodes.found)
         },

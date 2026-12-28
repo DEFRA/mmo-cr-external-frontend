@@ -16,6 +16,7 @@ import { initialisePointerFocus } from './pointer-focus.js'
 
 import { initSpeciesWeightToggle } from './species-weight-toggle.js'
 import { initialiseGuidancePrintButton } from './guidance-print.js'
+import { initialiseCatchSubmission } from './catch-submission.js'
 
 createAll(Button)
 createAll(Checkboxes)
@@ -26,6 +27,7 @@ createAll(SkipLink)
 initialisePointerFocus()
 initSpeciesWeightToggle()
 initialiseGuidancePrintButton()
+initialiseCatchSubmission()
 initialiseSpeciesSearch()
 await initialiseStatisticalAreaMap()
 await initialiseStatisticalAreaSearch()

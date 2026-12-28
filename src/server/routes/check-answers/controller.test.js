@@ -72,7 +72,7 @@ describe('#checkAnswersController', () => {
         .map((_, el) => $(el).text().trim())
         .get()
     ).toEqual([
-      '1. Trips details',
+      '1. Trip details',
       '2. Gear',
       '3. Species caught',
       '4. Species not landed'
@@ -91,10 +91,10 @@ describe('#checkAnswersController', () => {
         .length
     ).toBeGreaterThan(0)
     expect($('main p.govuk-body').text()).toContain(
-      'By submitting this record you agree that the information you have given is complete and correct'
+      'By submitting this record, you agree that the information you have given is complete and correct.'
     )
     expect($('.govuk-warning-text').text()).toContain(
-      'By submitting your catch record you are confirming the weight of fish you have landed. Please be aware that fishing authorities may take action in respect of inaccurate catch recording.'
+      'By submitting your catch record, you are confirming the weight of fish you have landed. Please be aware that fishing authorities may take action in respect of inaccurate catch recording.'
     )
     expect($('main .govuk-list--bullet')).toHaveLength(0)
     expect($('main p.govuk-body').index()).toBeLessThan(
@@ -104,6 +104,11 @@ describe('#checkAnswersController', () => {
     expect($('main button').text().trim()).toBe(
       'Accept and submit trip details'
     )
+    expect(
+      $('[data-catch-submission-form] button[type="submit"]')
+    ).toHaveLength(1)
+    expect($('[data-catch-submission-status]').attr('role')).toBe('status')
+    expect($('[data-catch-submission-status]').attr('hidden')).toBeDefined()
     expect($('.govuk-back-link').attr('href')).toBe('/catch-not-landed')
     const tripRows = $('main .govuk-summary-list')
       .first()
@@ -134,7 +139,7 @@ describe('#checkAnswersController', () => {
     buildViewModel.mockReturnValue({
       sections: [
         {
-          heading: '1. Trips details',
+          heading: '1. Trip details',
           rows: [
             {
               key: { text: 'Vessel' },
@@ -233,7 +238,14 @@ describe('#checkAnswersController', () => {
     const steps = [
       ['/departure-port', { departurePort: 'newhaven' }],
       ['/return-port', { returnPort: 'rye' }],
-      ['/gear-selection', { gearIds: 'dredge' }],
+      [
+        '/gear-selection',
+        {
+          gearIds: 'dredge',
+          'dredge-numberOfDredges': '2',
+          'dredge-numberOfTimesShot': '3'
+        }
+      ],
       ['/statistical-area', { statisticalArea: '38f02' }],
       [
         '/species-selection',
@@ -328,7 +340,11 @@ describe('#checkAnswers change loop', () => {
     const { statusCode, headers } = await server.inject({
       method: 'POST',
       url: '/gear-selection?return=/check-answers',
-      payload: { gearIds: 'dredge' }
+      payload: {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
+      }
     })
 
     expect(statusCode).toBe(303)

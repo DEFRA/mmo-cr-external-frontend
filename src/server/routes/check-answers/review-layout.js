@@ -252,7 +252,7 @@ export function buildReviewLayout(base, context) {
   const headingCounts = Map.groupBy(speciesGroups, (group) => group.heading)
   return {
     sections: [
-      { heading: '1. Trips details', rows: reviewTripRows(base, context) }
+      { heading: '1. Trip details', rows: reviewTripRows(base, context) }
     ],
     gearGroups: base.gearGroups.map((group) => ({
       ...group,

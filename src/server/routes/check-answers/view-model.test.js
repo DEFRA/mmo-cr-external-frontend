@@ -165,7 +165,7 @@ describe('#buildCheckAnswersViewModel', () => {
     })
 
     expect(model.sections.map((section) => section.heading)).toEqual([
-      'Trips details',
+      'Trip details',
       'Gear used',
       'Species caught',
       'Species not landed'
@@ -241,7 +241,7 @@ describe('#buildCheckAnswersViewModel', () => {
       ]
     })
 
-    expect(model.sections[0].heading).toBe('1. Trips details')
+    expect(model.sections[0].heading).toBe('1. Trip details')
     expect(
       model.sections[0].rows.some((row) =>
         row.key.text.startsWith('Statistical sub area')
@@ -686,7 +686,7 @@ describe('#buildCheckAnswersViewModel', () => {
     const viewModel = buildCheckAnswersViewModel(fakeRequest(undefined))
 
     expect(viewModel.sections.map((section) => section.heading)).toEqual([
-      'Trips details',
+      'Trip details',
       'Gear used',
       'Species caught',
       'Species not landed'
@@ -696,7 +696,7 @@ describe('#buildCheckAnswersViewModel', () => {
   test('Should fall back to the illustrative example values when no journey state exists', () => {
     const fallback = getData('catchRecordDetails')
     const viewModel = buildCheckAnswersViewModel(fakeRequest(undefined))
-    const tripsRows = rowsFor(viewModel, 'Trips details')
+    const tripsRows = rowsFor(viewModel, 'Trip details')
 
     expect(rowValue(tripsRows, 'Vessel')).toBe('OLGA')
     expect(rowValue(tripsRows, 'Departure date')).toBe('22 July 2026')
@@ -711,12 +711,12 @@ describe('#buildCheckAnswersViewModel', () => {
     const viewModel = buildCheckAnswersViewModel(
       fakeRequest({ selectedVesselName: 'ACHILLES' })
     )
-    expect(rowValue(rowsFor(viewModel, 'Trips details'), 'Vessel')).toBe(
+    expect(rowValue(rowsFor(viewModel, 'Trip details'), 'Vessel')).toBe(
       'ACHILLES'
     )
   })
 
-  test('Should source Trips details rows from real journey state when present', () => {
+  test('Should source Trip details rows from real journey state when present', () => {
     const viewModel = buildCheckAnswersViewModel(
       fakeRequest({
         tripSameDate: false,
@@ -728,7 +728,7 @@ describe('#buildCheckAnswersViewModel', () => {
         selectedStatisticalArea: '38e95'
       })
     )
-    const rows = rowsFor(viewModel, 'Trips details')
+    const rows = rowsFor(viewModel, 'Trip details')
 
     expect(rowValue(rows, 'Departure date')).toBe('10 June 2026')
     expect(rowValue(rows, 'Return date')).toBe('12 June 2026')
@@ -747,7 +747,7 @@ describe('#buildCheckAnswersViewModel', () => {
         selectedStatisticalArea: '27D86'
       })
     )
-    const rows = rowsFor(viewModel, 'Trips details')
+    const rows = rowsFor(viewModel, 'Trip details')
 
     expect(rowValue(rows, 'Statistical sub area')).toBe('27D86')
   })
@@ -756,7 +756,7 @@ describe('#buildCheckAnswersViewModel', () => {
     const viewModel = buildCheckAnswersViewModel(
       fakeRequest({ tripSameDate: true })
     )
-    const rows = rowsFor(viewModel, 'Trips details')
+    const rows = rowsFor(viewModel, 'Trip details')
 
     expect(rowChangeHref(rows, 'Departure date')).toBe(
       '/trip-date?return=/check-answers'
@@ -774,7 +774,7 @@ describe('#buildCheckAnswersViewModel', () => {
         alternativeStatisticalArea: '46E45'
       })
     )
-    const rows = rowsFor(viewModel, 'Trips details')
+    const rows = rowsFor(viewModel, 'Trip details')
 
     expect(rowValue(rows, 'Statistical sub area')).toBe('46E45')
     expect(rowChangeHref(rows, 'Statistical sub area')).toBe(
@@ -789,7 +789,7 @@ describe('#buildCheckAnswersViewModel', () => {
         selectedAlternativeAreaOption: '30f05'
       })
     )
-    const rows = rowsFor(viewModel, 'Trips details')
+    const rows = rowsFor(viewModel, 'Trip details')
 
     expect(rowValue(rows, 'Statistical sub area')).toBe('30F05')
   })
@@ -803,7 +803,7 @@ describe('#buildCheckAnswersViewModel', () => {
     )
 
     expect(
-      rowValue(rowsFor(viewModel, 'Trips details'), 'Statistical sub area')
+      rowValue(rowsFor(viewModel, 'Trip details'), 'Statistical sub area')
     ).toBe('27D86')
   })
 
@@ -815,7 +815,7 @@ describe('#buildCheckAnswersViewModel', () => {
         selectedStatisticalArea: 'not-a-real-area'
       })
     )
-    const rows = rowsFor(viewModel, 'Trips details')
+    const rows = rowsFor(viewModel, 'Trip details')
 
     expect(rowValue(rows, 'Statistical sub area')).toBe(
       fallback.statisticalSubArea
@@ -830,7 +830,7 @@ describe('#buildCheckAnswersViewModel', () => {
         selectedAlternativeAreaOption: 'other'
       })
     )
-    const rows = rowsFor(viewModel, 'Trips details')
+    const rows = rowsFor(viewModel, 'Trip details')
 
     expect(rowValue(rows, 'Statistical sub area')).toBe(
       fallback.statisticalSubArea
@@ -845,7 +845,7 @@ describe('#buildCheckAnswersViewModel', () => {
         selectedAlternativeAreaOption: 'not-a-real-area'
       })
     )
-    const rows = rowsFor(viewModel, 'Trips details')
+    const rows = rowsFor(viewModel, 'Trip details')
 
     expect(rowValue(rows, 'Statistical sub area')).toBe(
       fallback.statisticalSubArea
@@ -1137,7 +1137,7 @@ describe('#buildCheckAnswersViewModel', () => {
     const viewModel = buildCheckAnswersViewModel(fakeRequest(undefined), {
       hideVesselChange: true
     })
-    const tripsRows = rowsFor(viewModel, 'Trips details')
+    const tripsRows = rowsFor(viewModel, 'Trip details')
     const vesselRow = tripsRows.find((row) => row.key.text === 'Vessel')
 
     expect(vesselRow.actions.items).toHaveLength(0)

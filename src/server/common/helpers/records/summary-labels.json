@@ -1,5 +1,7 @@
 {
   "labels": {
+    "Trip details": "summary.tripDetails",
+    "1. Trip details": "summary.tripDetails.numbered",
     "Trips details": "summary.tripDetails",
     "1. Trips details": "summary.tripDetails.numbered",
     "Vessel": "summary.vessel",

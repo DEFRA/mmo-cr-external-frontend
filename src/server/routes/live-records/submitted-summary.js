@@ -19,7 +19,7 @@ function formattedDate(value) {
 function tripSection(record) {
   const multipleGears = record.gears.length > 1
   return {
-    heading: 'Trips details',
+    heading: 'Trip details',
     rows: [
       row('Vessel', record.vessel.nameSnapshot),
       row('Departure date', formattedDate(record.trip.dateStarted)),
