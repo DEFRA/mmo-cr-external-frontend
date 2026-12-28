@@ -11,7 +11,7 @@ describe('Submitted record snapshot summary', () => {
     const original = structuredClone(record)
     const sections = submittedSummary(record)
     expect(sections.map((section) => section.heading)).toEqual([
-      'Trips details',
+      'Trip details',
       'Gear used',
       'Gear used',
       'Species caught',

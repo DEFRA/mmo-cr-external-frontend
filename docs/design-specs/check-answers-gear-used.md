@@ -3,18 +3,18 @@
 ## Figma Parity Update (2026-11-25)
 
 - Source: Figma `MMO Catch Records`, node `3778:65676` ("Check your details"), read in the browser. This supersedes the headings, labels and declaration copy below for `/check-answers` only.
-- Title: Check your details. Numbered `h2` sections: 1. Trips details, 2. Gear, 3. Species caught, 4. Species not landed.
-- Trips details rows: Vessel (no Change), Date left, Port left from, Date returned, Port returned to, Gear used (one gear per line, Change goes to gear selection).
+- Title: Check your details. Numbered `h2` sections: 1. Trip details, 2. Gear, 3. Species caught, 4. Species not landed.
+- Trip details rows: Vessel (no Change), Date left, Port left from, Date returned, Port returned to, Gear used (one gear per line, Change goes to gear selection).
 - Gear rows: Area majority catch caught, Species caught, then measurements. Labels are "Total number of pots or traps hauled during the trip", "Total number of pots or traps left in the water at the end of the trip", "Number of times gear was shot on the trip" and "Mesh size (mm)". Values carry no unit suffix.
 - Species caught: the weight labels end in "(kg)" and the values have no unit. When the same species was caught with more than one gear, the gear name is in visually hidden text in the `h3`, because Figma does not show it.
 - Species not landed: the yes/no row is "Catch kept onboard or in keep pots".
-- Declaration (review design only): body text "By submitting this record you agree…", then a warning "By submitting your catch record you are confirming…", then Accept and submit trip details. The edit-review declaration is unchanged.
+- Declaration (review design only): body text "By submitting this record, you agree…", then a warning "By submitting your catch record, you are confirming…", then Accept and submit trip details. The edit-review declaration is unchanged.
 - New Welsh strings are drafts marked `needs_review`.
 
 ## Read-Only Submitted-Record Layout (2026-10-22)
 
 - This update supersedes the earlier editable review requirements below. The user explicitly approved making `/check-answers` fully read-only, including removing submission.
-- Reuse `record-details/index.njk`, the template used by `/records/submitted-1`, directly through the view controller. Preserve the two-thirds content column, record reference, vessel heading, GOV.UK summary-list styling and section order: Trips details, Gear used, Species caught, Species not landed.
+- Reuse `record-details/index.njk`, the template used by `/records/submitted-1`, directly through the view controller. Preserve the two-thirds content column, record reference, vessel heading, GOV.UK summary-list styling and section order: Trip details, Gear used, Species caught, Species not landed.
 - Data comes from the current journey, not the example submitted record. Keep every gear's measurements, statistical area, species and individual weights, including zero values and repeated species. Multiple gears are identified within the existing four-section structure.
 - The default record is tested for exact row order and value formatting against `/records/submitted-1`. Do not add unrecorded example mesh measurements.
 - No Change, Edit, Update, Download or submit controls are rendered in the review content. The shared summary component strips row actions when read-only rendering is enabled, even if a future model supplies them.
@@ -36,7 +36,7 @@
 
 - Source: four user-supplied screenshots in the conversation, with explicit implementation approval. The earlier gear-only scope is superseded for `/check-answers`; summaries on other pages retain their existing behaviour.
 - Title: Check your details. Caption: New catch record.
-- Section 1: Trips details, ordered Vessel, Date left, Port left from, Date returned, Port returned to, Gear used. Vessel has no Change action, matching the reference. Gear names appear on separate lines.
+- Section 1: Trip details, ordered Vessel, Date left, Port left from, Date returned, Port returned to, Gear used. Vessel has no Change action, matching the reference. Gear names appear on separate lines.
 - Section 2: Gear, with one subheading per selected gear. Area and selected species precede the saved measurements; the number of times shot precedes dimensions.
 - Section 3: Species caught, with a separate weight block for each gear/species pair. Do not deduplicate a species caught using different gears. Preserve individual weights, including zero. Unit labels are on the keys, not repeated after values.
 - Section 4: Species not landed, including Catch kept onboard or in keep pots. A saved false answer displays No; saved true answers retain their species details. Do not replace saved answers with screenshot example values.

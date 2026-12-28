@@ -23,7 +23,7 @@
   </ul>
   {% endif %}
 
-  <form method="post" novalidate>
+  <form method="post" novalidate{% if reviewDesign %} data-catch-submission-form{% endif %}>
     {% if submissionKey %}<input type="hidden" name="submissionKey" value="{{ submissionKey }}">{% endif %}
     {% if not reviewDesign %}
       {{ govukCheckboxes({
@@ -50,5 +50,8 @@
     {% endif %}
 
     {{ govukButton({ text: t('catchRecord.checkYourAnswers.accept') }) }}
+    {% if reviewDesign %}
+      <p class="govuk-body" role="status" aria-live="polite" hidden data-catch-submission-status>{{ t('checkAnswers.submitting') }}</p>
+    {% endif %}
   </form>
 {% endmacro %}

@@ -957,7 +957,7 @@ describe('Live catch records and section persistence', () => {
         .map((_, item) => $(item).text())
         .get()
     ).toEqual([
-      'Trips details',
+      'Trip details',
       '2. Gear used',
       '3. Species caught',
       'Species not landed'
@@ -1032,7 +1032,7 @@ describe('Live catch records and section persistence', () => {
         .map((_, element) => $(element).text())
         .get()
     ).toEqual([
-      'Trips details',
+      'Trip details',
       '2. Gear used',
       '3. Species caught',
       'Species not landed'
@@ -1109,7 +1109,7 @@ describe('Live catch records and section persistence', () => {
         .find('h2')
         .text()
         .trim()
-    ).toBe('Trips details')
+    ).toBe('Trip details')
     expect(record).toEqual(before)
     expect(
       fetchMock.mock.calls.every(([, options]) => options.method === 'GET')
@@ -3534,6 +3534,132 @@ describe('Live catch records and section persistence', () => {
     ).toHaveLength(1)
   })
 
+  test('Should coalesce overlapping submissions and confirm both requests', async () => {
+    await seed({
+      ...recordJourney(record),
+      submissionKey: 'review-key',
+      submissionVersion: 5
+    })
+    const upstream = fetchMock.getMockImplementation()
+    let startPut
+    let releasePut
+    let duplicateStarted
+    const putStarted = new Promise((resolve) => {
+      startPut = resolve
+    })
+    const allowPut = new Promise((resolve) => {
+      releasePut = resolve
+    })
+    const duplicateWaiting = new Promise((resolve) => {
+      duplicateStarted = resolve
+    })
+    const coordinator = server.app.submissionCoordinator
+    const getEntry = coordinator.get.bind(coordinator)
+    const getSpy = vi.spyOn(coordinator, 'get').mockImplementation((key) => {
+      duplicateStarted()
+      return getEntry(key)
+    })
+    fetchMock.mockImplementation(async (url, options) => {
+      if (options.method === 'PUT') {
+        startPut()
+        await allowPut
+      }
+      return upstream(url, options)
+    })
+
+    try {
+      const firstPending = call('POST', '/check-answers', {
+        submissionKey: 'review-key'
+      })
+      await putStarted
+      const secondPending = call('POST', '/check-answers', {
+        submissionKey: 'review-key'
+      })
+      await duplicateWaiting
+      releasePut()
+      const [first, second] = await Promise.all([firstPending, secondPending])
+      expect(first.statusCode).toBe(303)
+      expect(second.statusCode).toBe(303)
+      expect(first.headers.location).toBe('/confirmation')
+      expect(second.headers.location).toBe('/confirmation')
+      expect(
+        fetchMock.mock.calls.filter(([, options]) => options.method === 'PUT')
+      ).toHaveLength(1)
+      expect(
+        fetchMock.mock.calls.filter(([url]) => url.endsWith('/submission'))
+      ).toHaveLength(1)
+      const confirmation = await call('GET', '/confirmation')
+      expect(confirmation.statusCode).toBe(200)
+      expect(confirmation.result).toContain(record.catchRecordReference)
+    } finally {
+      releasePut()
+      getSpy.mockRestore()
+    }
+  })
+
+  test('Should show a recovery message to a duplicate when the first save fails', async () => {
+    await seed({
+      ...recordJourney(record),
+      submissionKey: 'review-key',
+      submissionVersion: 5
+    })
+    const upstream = fetchMock.getMockImplementation()
+    let startPut
+    let releasePut
+    let duplicateStarted
+    const putStarted = new Promise((resolve) => {
+      startPut = resolve
+    })
+    const allowPut = new Promise((resolve) => {
+      releasePut = resolve
+    })
+    const duplicateWaiting = new Promise((resolve) => {
+      duplicateStarted = resolve
+    })
+    const coordinator = server.app.submissionCoordinator
+    const getEntry = coordinator.get.bind(coordinator)
+    const getSpy = vi.spyOn(coordinator, 'get').mockImplementation((key) => {
+      duplicateStarted()
+      return getEntry(key)
+    })
+    fetchMock.mockImplementation(async (url, options) => {
+      if (options.method === 'PUT') {
+        startPut()
+        await allowPut
+        throw new Error('timeout')
+      }
+      return upstream(url, options)
+    })
+
+    try {
+      const firstPending = call('POST', '/check-answers', {
+        submissionKey: 'review-key'
+      })
+      await putStarted
+      const secondPending = call('POST', '/check-answers', {
+        submissionKey: 'review-key'
+      })
+      await duplicateWaiting
+      releasePut()
+      const [first, second] = await Promise.all([firstPending, secondPending])
+      expect(first.statusCode).toBe(503)
+      expect(second.statusCode).toBe(200)
+      expect(second.result).toContain('Your submission may still be processing')
+      expect(load(second.result)('a[href="/records"]').length).toBeGreaterThan(
+        0
+      )
+      expect(
+        fetchMock.mock.calls.filter(([, options]) => options.method === 'PUT')
+      ).toHaveLength(1)
+      expect(
+        fetchMock.mock.calls.filter(([url]) => url.endsWith('/submission'))
+      ).toHaveLength(0)
+    } finally {
+      releasePut()
+      getSpy.mockRestore()
+    }
+  })
+
   test('Should PUT all client-owned answers before submitting with the replacement version', async () => {
     record.pairFishing = {
       enabled: true,
@@ -3600,6 +3726,52 @@ describe('Live catch records and section persistence', () => {
       )
     ).toBe(false)
   })
+
+  test('Should not submit if submission coordination is unavailable', async () => {
+    await seed({
+      ...recordJourney(record),
+      submissionKey: 'review-key',
+      submissionVersion: 5
+    })
+    const claimSpy = vi
+      .spyOn(server.app.submissionCoordinator, 'claim')
+      .mockRejectedValueOnce(new Error('cache unavailable'))
+    try {
+      const response = await call('POST', '/check-answers', {
+        submissionKey: 'review-key'
+      })
+      expect(response.statusCode).toBe(500)
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      claimSpy.mockRestore()
+    }
+  })
+
+  test('Should show a recovery message if an overlapping submission is still processing', async () => {
+    await seed({
+      ...recordJourney(record),
+      submissionKey: 'review-key',
+      submissionVersion: 5
+    })
+    const coordinator = server.app.submissionCoordinator
+    const claimSpy = vi.spyOn(coordinator, 'claim').mockResolvedValue(undefined)
+    const getSpy = vi
+      .spyOn(coordinator, 'get')
+      .mockResolvedValue({ status: 'pending' })
+    try {
+      const response = await call('POST', '/check-answers', {
+        submissionKey: 'review-key'
+      })
+      expect(response.statusCode).toBe(200)
+      expect(response.result).toContain(
+        'Check your catch records before trying again'
+      )
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      claimSpy.mockRestore()
+      getSpy.mockRestore()
+    }
+  }, 10000)
 
   test('Should require reload after an uncertain PUT and never submit it automatically', async () => {
     await seed({

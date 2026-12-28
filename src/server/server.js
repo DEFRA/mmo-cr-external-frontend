@@ -19,6 +19,7 @@ import { contentSecurityPolicy } from './plugins/content-security-policy.js'
 import { metrics } from '@defra/cdp-metrics'
 import { i18n } from './plugins/i18n.js'
 import { requestContext } from './plugins/request-context.js'
+import { submissionCoordinator } from './common/helpers/journey/submission-coordinator.js'
 
 export async function createServer() {
   assertAuthenticationConfiguration()
@@ -68,6 +69,7 @@ export async function createServer() {
     secureContext,
     pulse,
     sessionCache,
+    submissionCoordinator,
     authGuard,
     signInThrottle,
     nunjucksConfig,

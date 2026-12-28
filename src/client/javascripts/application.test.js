@@ -7,6 +7,7 @@ const initialiseStatisticalAreaSearch = vi.fn().mockResolvedValue(undefined)
 const initialisePortSearch = vi.fn()
 const initialiseClearInputErrors = vi.fn()
 const initialisePointerFocus = vi.fn()
+const initialiseCatchSubmission = vi.fn()
 
 vi.mock('govuk-frontend', () => ({
   createAll,
@@ -26,6 +27,7 @@ vi.mock('./modules/statistical-area-search.js', () => ({
 vi.mock('./modules/port-search.js', () => ({ initialisePortSearch }))
 vi.mock('./clear-input-error.js', () => ({ initialiseClearInputErrors }))
 vi.mock('./pointer-focus.js', () => ({ initialisePointerFocus }))
+vi.mock('./catch-submission.js', () => ({ initialiseCatchSubmission }))
 
 describe('application entry point', () => {
   test('Should initialise every GOV.UK Frontend component and app module', async () => {
@@ -42,5 +44,6 @@ describe('application entry point', () => {
     expect(initialisePortSearch).toHaveBeenCalled()
     expect(initialiseClearInputErrors).toHaveBeenCalled()
     expect(initialisePointerFocus).toHaveBeenCalled()
+    expect(initialiseCatchSubmission).toHaveBeenCalled()
   })
 })

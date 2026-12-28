@@ -5,7 +5,7 @@ describe('#localizeSummarySections', () => {
   test('Should translate static and coded labels without changing values', () => {
     const summary = [
       {
-        heading: 'Trips details',
+        heading: 'Trip details',
         rows: [
           {
             key: { text: 'Statistical sub area (Pots)' },
@@ -24,7 +24,7 @@ describe('#localizeSummarySections', () => {
       localizeSummarySections(summary)
     )
 
-    expect(localized[0].heading).not.toBe('Trips details')
+    expect(localized[0].heading).not.toBe('Trip details')
     expect(localized[0].rows[0].key.text).toBe('Is-ardal ystadegol (Pots)')
     expect(localized[0].rows[0].value.text).toBe('38E95')
     expect(localized[0].rows[1].key.text).toBe(
@@ -36,5 +36,35 @@ describe('#localizeSummarySections', () => {
 
   test('Should preserve undefined groups so Nunjucks fallback sections can render', () => {
     expect(localizeSummarySections(undefined)).toBeUndefined()
+  })
+
+  test('Should localize corrected and legacy trip headings', () => {
+    const headings = [
+      { heading: 'Trip details' },
+      { heading: '1. Trip details' },
+      { heading: 'Trips details' },
+      { heading: '1. Trips details' }
+    ]
+
+    expect(
+      runWithLanguage({ lang: 'en' }, () =>
+        localizeSummarySections(headings)
+      ).map(({ heading }) => heading)
+    ).toEqual([
+      'Trip details',
+      '1. Trip details',
+      'Trip details',
+      '1. Trip details'
+    ])
+    expect(
+      runWithLanguage({ lang: 'cy' }, () =>
+        localizeSummarySections(headings)
+      ).map(({ heading }) => heading)
+    ).toEqual([
+      'Manylion y daith',
+      '1. Manylion y daith',
+      'Manylion y daith',
+      '1. Manylion y daith'
+    ])
   })
 })

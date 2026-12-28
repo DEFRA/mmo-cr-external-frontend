@@ -92,6 +92,9 @@ Install application dependencies:
 npm install
 ```
 
+Run tests with `npm test`. Vitest uses at most two workers by default to limit
+resource contention; pass `-- --maxWorkers=<number>` to override this.
+
 ### Microsoft Entra sign-in
 
 The application always uses Microsoft Entra External ID native authentication:
@@ -290,7 +293,7 @@ a record status and progress section on the review page. Catch details and the s
 declaration remain unchanged. The canonical record body is not copied into the session during this summary read.
 
 The Check your catch record trip summary follows the design's unnumbered
-“Trips details” heading: vessel (without a Change action), departure date, return
+“Trip details” heading: vessel (without a Change action), departure date, return
 date, departure port, return port and statistical sub area. Multiple gears retain
 separate, gear-labelled sub-area rows with gear-scoped Change links. Gear and
 species details remain in their existing sections.
@@ -445,6 +448,11 @@ Submission uses a separate stable idempotency key and that replacement version,
 retained on uncertain failures so a repeated submit can recover the same result
 without repeating PUT.
 Successful section changes reset that submission key.
+The review button shows a submitting status and prevents repeat clicks.
+Concurrent requests for the same reviewed submission are coordinated in the
+session cache backend (Redis across instances); duplicates receive the same
+confirmation or a message to check their records if the outcome is uncertain.
+The version check still rejects genuinely stale reviews.
 
 `CATCH_RECORDING_COMPLETION_ENABLED=true` (default `false`) together with
 `CATCH_RECORDING_ENABLED=true` exposes **Mark submitted record as complete** on
@@ -476,7 +484,7 @@ its “Caught with” gear and three weight rows. Weight labels include (kg), wh
 values remain numeric, including zero and decimal weights. The same species caught
 with different gears remains separate. Species not landed appears once afterwards.
 Species blocks identify the gear used so measurements and species weights cannot
-be confused between gears. Trips details shows the vessel, departure/return
+be confused between gears. Trip details shows the vessel, departure/return
 dates and ports, followed by the saved statistical sub area. Multiple gears have
 separate gear-labelled sub-area rows; missing saved areas show Not entered.
 Edit catch record and
@@ -553,9 +561,10 @@ favourites) or **per-trip** (asked each time the gear is selected for a trip).
 Adding gear to favourites, from the account or during a trip, asks only its
 fixed measurements that have no saved value and saves them through the
 favourite-gear API. Gear selection prefills saved measurements, while existing
-trip answers take precedence. Fixed values entered on a trip are saved back to
-the favourite; a blank fixed input keeps the saved value. The gear's fixed and
-per-trip values are submitted together as its `characteristics`.
+trip answers take precedence. All measurement fields for selected gear must
+be entered. Fixed values entered on a trip are saved back to the favourite.
+The gear's fixed and per-trip values are submitted together as its
+`characteristics`.
 
 Favourite measurements are scoped to the vessel and loaded from the backend,
 including in new sessions. The backend must support the
@@ -650,6 +659,7 @@ English | Cymraeg links under the phase banner.
 - **Switching and persistence:** `src/server/plugins/i18n.js` reads `?lang=en|cy`, stores the
   choice in the essential `lang` cookie (1 year) and redirects to the same URL without `lang`.
   Later requests use the cookie; `DEFAULT_LOCALE` (`en` or `cy`, default `en`) applies otherwise.
+  Sign-in errors carried across redirects are translated when displayed, using the current language.
 - **Missing text:** missing Welsh falls back to English. An unknown key renders as the key itself
   and is logged once as `Missing translation key`. `src/server/common/helpers/i18n/catalog.test.js`
   fails the build if a key used in `src/` is missing, an entry is malformed, or English and Welsh

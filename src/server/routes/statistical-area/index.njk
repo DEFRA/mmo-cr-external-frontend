@@ -34,13 +34,14 @@
                 <button class="app-offline-map__zoom-button" type="button" data-statistical-area-map-zoom-in aria-label="{{ t('web.statistical-area.index.copy.34.1') }}">+</button>
                 <button class="app-offline-map__zoom-button" type="button" data-statistical-area-map-zoom-out aria-label="{{ t('web.statistical-area.index.copy.35.1') }}">&minus;</button>
               </div>
-              <button class="app-offline-map__other" type="submit" name="statisticalArea" value="other">{{ t('common.other') }}</button>
+              <button class="app-offline-map__other" type="submit" form="statistical-area-other-form" name="statisticalArea" value="other">{{ t('common.other') }}</button>
               <input type="hidden" name="statisticalArea" value="" disabled data-statistical-area-map-input>
               <p class="govuk-visually-hidden" aria-live="polite" data-statistical-area-map-status data-status-selected="{{ t('map.status.selected') }}" data-status-none="{{ t('map.status.none') }}"></p>
             </div>
           </div>
         </div>
       </form>
+      <form id="statistical-area-other-form" method="post" novalidate></form>
     </div>
   </div>
 {% endblock %}

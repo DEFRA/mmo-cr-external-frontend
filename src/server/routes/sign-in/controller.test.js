@@ -37,8 +37,18 @@ describe('#signInController', () => {
     const $backLink = $('[data-testid="app-page-navigation-back-link"]')
 
     expect($backLink).toHaveLength(1)
-    expect($backLink.attr('href')).toBe('/guidance')
+    expect($backLink.attr('href')).toBe('/')
     expect($backLink.text().trim()).toBe('Back')
+
+    const guidance = await server.inject({
+      method: 'GET',
+      url: $backLink.attr('href'),
+      headers: signedOut
+    })
+    expect(guidance.statusCode).toBe(statusCodes.ok)
+    expect(load(guidance.result)('h1').text()).toContain(
+      'How to record your catch'
+    )
   })
 
   test('Should link to the forgotten-password form', async () => {
@@ -57,6 +67,48 @@ describe('#signInController', () => {
         'govuk-link--no-visited-state'
       )
     ).toBe(true)
+  })
+
+  test('Should show the sign-in form and help in Welsh', async () => {
+    const response = await server.inject({
+      method: 'GET',
+      url: '/sign-in',
+      headers: { ...signedOut, cookie: 'lang=cy' }
+    })
+    const $ = load(response.result)
+
+    expect($('h1').text().trim()).toBe('Mewngofnodi')
+    expect($('label[for="email"]').text().trim()).toBe('Cyfeiriad e-bost')
+    expect($('label[for="password"]').text().trim()).toBe('Cyfrinair')
+    expect($('form button').text().trim()).toBe('Mewngofnodi')
+    expect($('h2').text()).toContain('Cael trafferth mewngofnodi?')
+    expect($('a[href="/forgotten-password"]').text()).toBe(
+      "Wedi anghofio'ch cyfrinair?"
+    )
+    expect($('details').text()).toContain('Creu cyfrif')
+    expect($('details').text()).toContain('Perchennog llong:')
+    expect($('details').text()).toContain('Sgipper neu asiant:')
+  })
+
+  test('Should show field and summary errors in Welsh', async () => {
+    const response = await server.inject({
+      method: 'POST',
+      url: '/sign-in',
+      headers: { ...signedOut, cookie: 'lang=cy' },
+      payload: { email: '', password: '' }
+    })
+    const $ = load(response.result)
+
+    expect(response.statusCode).toBe(400)
+    expect($('.govuk-error-summary').text()).toContain('Mae problem wedi codi')
+    expect($('.govuk-error-summary').text()).toContain(
+      'Rhowch eich cyfeiriad e-bost'
+    )
+    expect($('.govuk-error-summary').text()).toContain('Rhowch eich cyfrinair')
+    expect($('#email-error').text()).toContain('Rhowch eich cyfeiriad e-bost')
+    expect($('#password-error').text()).toContain('Rhowch eich cyfrinair')
+    expect($('#email-error .govuk-visually-hidden').text()).toBe('Gwall:')
+    expect($('#password-error .govuk-visually-hidden').text()).toBe('Gwall:')
   })
 
   describe('Sign in form', () => {

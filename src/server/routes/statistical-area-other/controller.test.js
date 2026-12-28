@@ -365,6 +365,36 @@ describe('#statisticalAreaOtherSubmitController', () => {
     expect($('#alternativeStatisticalArea').attr('value')).toBe('ABCDE')
   })
 
+  test.each([
+    [
+      "' AND '1'='2",
+      'Enter a statistical subrectangle in the correct format, for example 38E84'
+    ],
+    ['99Z99', 'Enter a valid statistical sub area code.'],
+    ['', 'Enter a valid statistical sub area code.']
+  ])(
+    'Should keep Other selected and the input visible after an error for %j',
+    async (alternativeStatisticalArea, errorText) => {
+      const { result } = await server.inject({
+        method: 'POST',
+        url: '/statistical-area-other',
+        payload: { statisticalArea: 'other', alternativeStatisticalArea }
+      })
+      const $ = load(result)
+
+      expect(
+        $('input[name="statisticalArea"][value="other"]').attr('checked')
+      ).toBeDefined()
+      expect(
+        $('[data-statistical-area-search-panel]').attr('hidden')
+      ).toBeUndefined()
+      expect($('#alternativeStatisticalArea').attr('value') ?? '').toBe(
+        alternativeStatisticalArea
+      )
+      expect($('#alternativeStatisticalArea-error').text()).toContain(errorText)
+    }
+  )
+
   test('Should redirect to species-selection when a valid reference-data subrectangle code is selected', async () => {
     const { statusCode, headers } = await server.inject({
       method: 'POST',

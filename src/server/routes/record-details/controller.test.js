@@ -69,7 +69,7 @@ describe('#recordDetailsController', () => {
       .map((i, el) => $(el).text().trim())
       .get()
     expect(headings).toEqual([
-      'Trips details',
+      'Trip details',
       'Gear used',
       'Species caught',
       'Species not landed'
@@ -103,7 +103,7 @@ describe('#recordDetailsController', () => {
         .find('h2')
         .text()
         .trim()
-    ).toBe('Trips details')
+    ).toBe('Trip details')
   })
 
   test('Should render details for an amended record', async () => {
@@ -218,7 +218,8 @@ describe('#recordDetailsController', () => {
       url: '/gear-selection',
       payload: {
         gearIds: 'bottom-otter-trawl',
-        'bottom-otter-trawl-meshSize': '125'
+        'bottom-otter-trawl-meshSize': '125',
+        'bottom-otter-trawl-numberOfTrawlNets': '2'
       }
     })
     expect(selection.statusCode).toBe(statusCodes.seeOther)
@@ -239,13 +240,18 @@ describe('#recordDetailsController', () => {
         .find('dt')
         .map((_, element) => $(element).text().trim())
         .get()
-    ).toEqual(['Gear', 'Mesh size (mm)', 'Statistical area / sub area'])
+    ).toEqual([
+      'Gear',
+      'Mesh size (mm)',
+      'Number of trawl nets',
+      'Statistical area / sub area'
+    ])
     expect(
       gear
         .find('.govuk-summary-list__value')
         .map((_, element) => $(element).text().trim())
         .get()
-    ).toEqual(['Bottom otter trawl', '125', 'Not entered'])
+    ).toEqual(['Bottom otter trawl', '125', '2', 'Not entered'])
   })
 
   test('Should render stored gear groups read-only without borrowing current journey answers', async () => {

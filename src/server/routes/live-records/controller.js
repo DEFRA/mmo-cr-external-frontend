@@ -45,6 +45,8 @@ const trace = (request, fn, message, { reference, data } = {}) =>
 
 const RECORD_LIST_LIMIT = 100
 const BACK_LINK_TEXT_KEY = 'header.back'
+const SUBMISSION_WAIT_MS = 5000
+const SUBMISSION_POLL_MS = 100
 
 // The listing is owner-scoped and the backend records the owner as createdBy, so every
 // listed record was created by the signed-in user. Names are shown as initial and surname;
@@ -307,6 +309,72 @@ export async function submitLiveRecord(request, h) {
   if (!state.catchRecordId || !state.submissionKey) {
     throw Boom.badRequest(t('catchRecord.error.reviewBeforeSubmitting'))
   }
+  const coordinator = request.server.app.submissionCoordinator
+  const key = `catch-submission:${request.yar.id}:${state.catchRecordId}:${state.submissionKey}`
+  const token = await coordinator.claim(key)
+  if (!token) {
+    return waitForSubmission(request, h, coordinator, key)
+  }
+
+  try {
+    const result = await performLiveSubmission(request, state)
+    setJourneyState(request, result)
+    try {
+      if (!(await coordinator.complete(key, token, result))) {
+        throw new Error('Submission coordination claim expired')
+      }
+    } catch (error) {
+      logError({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'submitLiveRecord',
+        message: 'COORDINATION-FAILURE',
+        error,
+        logger: request.logger
+      })
+    }
+    return h.redirect('/confirmation').code(statusCodes.seeOther)
+  } catch (error) {
+    try {
+      await coordinator.release(key, token)
+    } catch (releaseError) {
+      logError({
+        journey: LOG_JOURNEY,
+        entity: LOG_ENTITY,
+        fn: 'submitLiveRecord',
+        message: 'COORDINATION-RELEASE-FAILURE',
+        error: releaseError,
+        logger: request.logger
+      })
+    }
+    throw error
+  }
+}
+
+async function waitForSubmission(request, h, coordinator, key) {
+  const deadline = Date.now() + SUBMISSION_WAIT_MS
+  do {
+    const entry = await coordinator.get(key)
+    if (entry?.status === 'complete') {
+      setJourneyState(request, entry.result)
+      return h.redirect('/confirmation').code(statusCodes.seeOther)
+    }
+    if (!entry) {
+      break
+    }
+    if (entry.status !== 'pending') {
+      throw new Error('Unexpected submission coordination state')
+    }
+    await new Promise((resolve) => setTimeout(resolve, SUBMISSION_POLL_MS))
+  } while (Date.now() < deadline)
+
+  return h.view('live-records/submission-in-progress', {
+    pageTitle: t('checkAnswers.submissionPending.heading'),
+    heading: t('checkAnswers.submissionPending.heading')
+  })
+}
+
+async function performLiveSubmission(request, state) {
   const { client, correlationId } = catchRecordService(request)
   await saveReviewedRecord(request, client, correlationId)
   const reviewed = getJourneyState(request)
@@ -334,13 +402,14 @@ export async function submitLiveRecord(request, h) {
     reference: saved.catchRecordReference ?? state.reference,
     data: { version: saved.version }
   })
-  setJourneyState(request, {
+  return {
     version: saved.version,
     submittedRecordId: saved.id,
     submittedPdfSubmissionNumber: latestPdfSubmissionNumber(saved.artifacts),
-    reference: saved.catchRecordReference
-  })
-  return h.redirect('/confirmation').code(statusCodes.seeOther)
+    reference: saved.catchRecordReference,
+    submissionVersion: reviewed.submissionVersion,
+    replacementSubmissionKey: state.submissionKey
+  }
 }
 
 // `artifacts` accumulates across every submission, so the newest receipt has the highest number.

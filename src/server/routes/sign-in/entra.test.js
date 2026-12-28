@@ -327,6 +327,48 @@ describe('Entra native sign-in', () => {
     )
   })
 
+  test('Shows authentication errors in Welsh', async () => {
+    entra.token.mockImplementationOnce(() =>
+      json(400, { error: 'invalid_grant', error_codes: [50126] })
+    )
+    const incorrect = await server.inject({
+      method: 'POST',
+      url: '/sign-in',
+      headers: { cookie: 'lang=cy' },
+      payload: { email: EMAIL, password: PASSWORD }
+    })
+    expect(load(incorrect.result)('.govuk-error-summary').text()).toContain(
+      "Mae'r cyfeiriad e-bost neu'r cyfrinair a roddwyd gennych yn anghywir"
+    )
+
+    entra.initiate.mockImplementationOnce(() => {
+      throw new TypeError('fetch failed')
+    })
+    const unavailable = await server.inject({
+      method: 'POST',
+      url: '/sign-in',
+      headers: { cookie: 'lang=cy' },
+      payload: { email: EMAIL, password: PASSWORD }
+    })
+    expect(unavailable.statusCode).toBe(503)
+    expect(load(unavailable.result)('.govuk-error-summary').text()).toContain(
+      'Nid yw mewngofnodi ar gael ar hyn o bryd'
+    )
+
+    entra.challenge.mockImplementationOnce(() =>
+      json(200, { challenge_type: 'redirect' })
+    )
+    const unsupported = await server.inject({
+      method: 'POST',
+      url: '/sign-in',
+      headers: { cookie: 'lang=cy' },
+      payload: { email: EMAIL, password: PASSWORD }
+    })
+    expect(load(unsupported.result)('.govuk-error-summary').text()).toContain(
+      "Ni allwch fewngofnodi i'r gwasanaeth hwn gyda'r cyfrif hwn."
+    )
+  })
+
   test('Rejects an ID token issued for a different application', async () => {
     entra.token.mockImplementation(() =>
       json(200, { id_token: idToken({ aud: 'another-app' }) })
@@ -369,6 +411,16 @@ describe('Entra native sign-in', () => {
     expect(locked.statusCode).toBe(429)
     expect(load(locked.result)('.govuk-error-summary').text()).toContain(
       'You have tried to sign in too many times'
+    )
+    const welsh = await server.inject({
+      method: 'POST',
+      url: '/sign-in',
+      headers: { cookie: 'lang=cy' },
+      payload: { email, password: PASSWORD }
+    })
+    expect(welsh.statusCode).toBe(429)
+    expect(load(welsh.result)('.govuk-error-summary').text()).toContain(
+      'Rydych wedi ceisio mewngofnodi gormod o weithiau.'
     )
     expect(entraCalls()).toHaveLength(callsBeforeLock)
   })
@@ -445,6 +497,71 @@ describe('Entra native sign-in', () => {
       expect(retry.headers.location).toBe('/records')
     })
 
+    test('Shows the code page, errors and resend confirmation in Welsh', async () => {
+      const { cookie } = await startCodeSignIn()
+      const welshCookie = `${cookie}; lang=cy`
+      const page = await server.inject({
+        method: 'GET',
+        url: '/sign-in/code',
+        headers: { cookie: welshCookie }
+      })
+      const $ = load(page.result)
+      expect($('h1').text().trim()).toBe('Gwiriwch eich e-bost')
+      expect($('main').text()).toContain(
+        'Rydym wedi anfon cod i s***r@ex*****.com.'
+      )
+      expect($('label[for="code"]').text().trim()).toBe('Rhowch y cod')
+      expect($('#code-hint').text().trim()).toBe("Mae'r cod yn 8 digid o hyd")
+      expect($('form[action="/sign-in/code"] button').text().trim()).toBe(
+        'Parhau'
+      )
+      expect($('a[href="/sign-in"]').text()).toContain(
+        'Defnyddio cyfeiriad e-bost gwahanol'
+      )
+
+      const empty = await submitCode(welshCookie, '')
+      expect(load(empty.result)('#code-error').text()).toContain('Rhowch y cod')
+      expect(
+        load(empty.result)('#code-error .govuk-visually-hidden').text()
+      ).toBe('Gwall:')
+
+      entra.token.mockImplementationOnce(() =>
+        json(400, { error: 'invalid_grant', suberror: 'invalid_oob_value' })
+      )
+      const wrong = await submitCode(
+        `${cookieFrom(empty, cookie)}; lang=cy`,
+        '00000000'
+      )
+      expect(load(wrong.result)('#code-error').text()).toContain(
+        "Mae'r cod a roddwyd gennych yn anghywir"
+      )
+
+      const resent = await server.inject({
+        method: 'POST',
+        url: '/sign-in/code/resend',
+        headers: { cookie: `${cookieFrom(wrong, cookie)}; lang=cy` }
+      })
+      const notice = load(resent.result)('.govuk-notification-banner')
+      expect(notice.text()).toContain('Llwyddiant')
+      expect(notice.text()).toContain('Rydym wedi anfon cod newydd atoch.')
+    })
+
+    test('Uses the Welsh email fallback if the destination is unavailable', async () => {
+      entra.challenge.mockImplementationOnce(() =>
+        json(200, { continuation_token: 'ct-oob', challenge_type: 'oob' })
+      )
+      const { cookie } = await startCodeSignIn()
+      const page = await server.inject({
+        method: 'GET',
+        url: '/sign-in/code',
+        headers: { cookie: `${cookie}; lang=cy` }
+      })
+
+      expect(load(page.result)('main').text()).toContain(
+        "Rydym wedi anfon cod i'ch cyfeiriad e-bost."
+      )
+    })
+
     test('Returns to sign in when the code attempt has timed out', async () => {
       entra.token.mockImplementation(() =>
         json(400, { error: 'expired_token' })
@@ -459,6 +576,23 @@ describe('Entra native sign-in', () => {
 
       expect(expired.headers.location).toBe('/sign-in')
       expect(signInPage.result).toContain('Your sign in attempt has timed out')
+    })
+
+    test('Displays a redirected sign-in error in the currently selected language', async () => {
+      entra.token.mockImplementation(() =>
+        json(400, { error: 'expired_token' })
+      )
+      const { cookie } = await startCodeSignIn()
+      const expired = await submitCode(cookie, '12345678')
+      const signInPage = await server.inject({
+        method: 'GET',
+        url: '/sign-in',
+        headers: { cookie: `${cookieFrom(expired, cookie)}; lang=cy` }
+      })
+
+      expect(load(signInPage.result)('.govuk-error-summary').text()).toContain(
+        "Mae'r amser ar gyfer eich ymgais i fewngofnodi wedi dod i ben."
+      )
     })
 
     test('Sends the user to sign in when no code is pending', async () => {
@@ -569,6 +703,29 @@ describe('Entra native sign-in', () => {
       expect(signInPage.result).toContain('Your session has expired')
       expect((await protectedPage(afterCookie)).headers.location).toBe(
         '/sign-in'
+      )
+    } finally {
+      clock.mockRestore()
+      config.set('session.cache.ttl', originalTtl)
+    }
+  })
+
+  test('Shows session expiry in the selected language after redirecting', async () => {
+    const cookie = cookieFrom(await submitSignIn())
+    const originalTtl = config.get('session.cache.ttl')
+    config.set('session.cache.ttl', 1000)
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000)
+
+    try {
+      const expired = await protectedPage(cookie)
+      const signInPage = await server.inject({
+        method: 'GET',
+        url: '/sign-in',
+        headers: { cookie: `${cookieFrom(expired, cookie)}; lang=cy` }
+      })
+
+      expect(load(signInPage.result)('.govuk-error-summary').text()).toContain(
+        'Mae eich sesiwn wedi dod i ben. Mewngofnodwch eto i barhau.'
       )
     } finally {
       clock.mockRestore()

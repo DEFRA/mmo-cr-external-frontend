@@ -188,7 +188,13 @@ describe('#gearSelectionController', () => {
       method: 'POST',
       url: '/gear-selection',
       headers: { cookie: favouriteCookie },
-      payload: { gearIds: ['dredge', 'traps'] }
+      payload: {
+        gearIds: ['dredge', 'traps'],
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3',
+        'traps-totalHauled': '4',
+        'traps-totalInWater': '1'
+      }
     })
     const cookie =
       setResponse.headers['set-cookie']?.[0].split(';')[0] || favouriteCookie
@@ -296,7 +302,11 @@ describe('#gearSelectionSubmitController', () => {
     const { statusCode, headers } = await server.inject({
       method: 'POST',
       url: '/gear-selection',
-      payload: { gearIds: 'dredge' }
+      payload: {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
+      }
     })
 
     expect(statusCode).toBe(303)
@@ -304,8 +314,18 @@ describe('#gearSelectionSubmitController', () => {
   })
 
   test.each([
-    [{ gearIds: 'dredge' }, 'Dredge'],
-    [{ gearIds: 'seine-nets' }, 'Seine nets (not specified)'],
+    [
+      {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
+      },
+      'Dredge'
+    ],
+    [
+      { gearIds: 'seine-nets', 'seine-nets-meshSize': '100' },
+      'Seine nets (not specified)'
+    ],
     [{ gearIds: 'pots', potsHauled: '10', potsInWater: '2' }, 'Pots']
   ])(
     'Should carry selected gear content into the Other page for %s',
@@ -338,7 +358,11 @@ describe('#gearSelectionSubmitController', () => {
     const { statusCode, headers } = await server.inject({
       method: 'POST',
       url: '/gear-selection?return=/check-answers',
-      payload: { gearIds: 'dredge' }
+      payload: {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
+      }
     })
 
     expect(statusCode).toBe(303)
@@ -351,7 +375,11 @@ describe('#gearSelectionSubmitController', () => {
       method: 'POST',
       url: '/gear-selection',
       headers: { cookie: favouriteCookie },
-      payload: { gearIds: 'dredge' }
+      payload: {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
+      }
     })
     const cookie =
       setResponse.headers['set-cookie']?.[0].split(';')[0] || favouriteCookie
@@ -501,7 +529,11 @@ describe('#gearSelectionSubmitController', () => {
     const gearResponse = await server.inject({
       method: 'POST',
       url: '/gear-selection',
-      payload: { gearIds: 'dredge' },
+      payload: {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
+      },
       headers: { cookie }
     })
     cookie = gearResponse.headers['set-cookie'][0].split(';')[0]
@@ -565,7 +597,11 @@ describe('#gearSelectionSubmitController', () => {
     const dredgeResponse = await server.inject({
       method: 'POST',
       url: '/gear-selection',
-      payload: { gearIds: 'dredge' },
+      payload: {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
+      },
       headers: { cookie }
     })
     cookie = dredgeResponse.headers['set-cookie']?.[0].split(';')[0] || cookie
@@ -689,14 +725,107 @@ describe('#gearSelectionSubmitController', () => {
     )
   })
 
-  test('Should allow a non-pots gear type to be saved with its measurement fields left blank', async () => {
-    const { statusCode, headers } = await server.inject({
+  test('Should require both measurements for selected traps', async () => {
+    const cookie = await seedFavouriteGears(server)
+    const { statusCode, result } = await server.inject({
       method: 'POST',
       url: '/gear-selection',
-      payload: { gearIds: 'dredge' }
+      headers: { cookie },
+      payload: {
+        gearIds: 'traps',
+        'traps-totalHauled': '',
+        'traps-totalInWater': ''
+      }
     })
+    const $ = load(result)
 
-    expect(statusCode).toBe(303)
-    expect(headers.location).toBe('/statistical-area?gearId=dredge')
+    expect(statusCode).toBe(statusCodes.badRequest)
+    expect($('input[value="traps"]').prop('checked')).toBe(true)
+    expect($('#traps-totalHauled-error').text()).toContain(
+      'Enter the total number of pots or traps hauled'
+    )
+    expect($('#traps-totalInWater-error').text()).toContain(
+      'Enter the total number of pots or traps left in the water'
+    )
+    expect($('.govuk-error-summary a[href="#traps-totalHauled"]')).toHaveLength(
+      1
+    )
+    expect(
+      $('.govuk-error-summary a[href="#traps-totalInWater"]')
+    ).toHaveLength(1)
+
+    const partial = await server.inject({
+      method: 'POST',
+      url: '/gear-selection',
+      headers: { cookie },
+      payload: {
+        gearIds: 'traps',
+        'traps-totalHauled': '7',
+        'traps-totalInWater': ''
+      }
+    })
+    const $partial = load(partial.result)
+    expect(partial.statusCode).toBe(statusCodes.badRequest)
+    expect($partial('#traps-totalHauled').val()).toBe('7')
+    expect($partial('#traps-totalHauled-error')).toHaveLength(0)
+    expect($partial('#traps-totalInWater-error')).toHaveLength(1)
+
+    const valid = await server.inject({
+      method: 'POST',
+      url: '/gear-selection',
+      headers: { cookie },
+      payload: {
+        gearIds: 'traps',
+        'traps-totalHauled': '7',
+        'traps-totalInWater': '2'
+      }
+    })
+    expect(valid.statusCode).toBe(statusCodes.seeOther)
+    expect(valid.headers.location).toBe('/statistical-area?gearId=traps')
+  })
+
+  test('Should require both fixed and non-fixed measurements for selected gear', async () => {
+    restoreGearsReferenceDataMock()
+    mockGearsReferenceData({ fixedMeasurementIds: ['numberOfDredges'] })
+    const cookie = await seedFavouriteGears(server)
+    const missing = await server.inject({
+      method: 'POST',
+      url: '/gear-selection',
+      headers: { cookie },
+      payload: {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '',
+        'dredge-numberOfTimesShot': ''
+      }
+    })
+    const $ = load(missing.result)
+
+    expect(missing.statusCode).toBe(statusCodes.badRequest)
+    expect($('input[value="dredge"]').prop('checked')).toBe(true)
+    expect($('#dredge-numberOfDredges-error').text()).toContain(
+      'Enter the number of dredges'
+    )
+    expect(
+      $('.govuk-error-summary a[href="#dredge-numberOfDredges"]')
+    ).toHaveLength(1)
+    expect($('#dredge-numberOfTimesShot-error').text()).toContain(
+      'Enter the number of times this gear was shot during the trip'
+    )
+    expect(
+      $('.govuk-error-summary a[href="#dredge-numberOfTimesShot"]')
+    ).toHaveLength(1)
+
+    const valid = await server.inject({
+      method: 'POST',
+      url: '/gear-selection',
+      headers: { cookie },
+      payload: {
+        gearIds: 'dredge',
+        'dredge-numberOfDredges': '2',
+        'dredge-numberOfTimesShot': '3'
+      }
+    })
+    expect(valid.statusCode).toBe(statusCodes.seeOther)
+    expect(valid.headers.location).toBe('/statistical-area?gearId=dredge')
   })
 })
