@@ -1,0 +1,8 @@
+@use 'govuk-frontend' as *;
+
+// Example namespaced custom element style CSS classes
+
+.app-header {
+  // No visible border: the service navigation below is coloured to merge into one blue band
+  border-bottom: none;
+}

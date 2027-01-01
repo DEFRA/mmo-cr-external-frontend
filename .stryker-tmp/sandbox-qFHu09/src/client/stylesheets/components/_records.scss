@@ -1,0 +1,166 @@
+@use 'sass:list';
+@use 'govuk-frontend' as *;
+
+// Records list colours and sizes from the Figma design (Catch App, final version, node 63-22367).
+$app-records-link-colour: #1d70b8;
+$app-records-border-colour: #b1b4b6;
+$app-records-icon-colour: #505a5f;
+$app-records-status-colours: (
+  'green': (
+    #cee5dc,
+    #0b0c0c
+  ),
+  'blue': (
+    #d2e1f0,
+    #153759
+  ),
+  'grey': (
+    #cfcfcf,
+    #2d2d2d
+  ),
+  'pink': (
+    #f3d7d7,
+    #631a1b
+  ),
+  'yellow': (
+    #faf07d,
+    #631a1b
+  )
+);
+
+.app-records-status {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 107px;
+  min-height: 28px;
+  padding: 0 govuk-spacing(2);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+@each $modifier, $colours in $app-records-status-colours {
+  .app-records-status.govuk-tag--#{$modifier} {
+    background-color: list.nth($colours, 1);
+    color: list.nth($colours, 2);
+  }
+}
+
+.app-records-table {
+  table-layout: fixed;
+
+  .govuk-table__header,
+  .govuk-table__cell {
+    border-bottom-color: $app-records-border-colour;
+  }
+
+  // Column widths and row height from the design: date, vessel, status, created by.
+  .govuk-table__header {
+    box-sizing: border-box;
+  }
+
+  .govuk-table__header:nth-child(1) {
+    width: 30%;
+  }
+
+  .govuk-table__header:nth-child(2),
+  .govuk-table__header:nth-child(3) {
+    width: 25%;
+  }
+
+  .govuk-table__cell {
+    overflow-wrap: anywhere;
+  }
+
+  tbody tr {
+    height: 70px;
+  }
+
+  .govuk-link:link,
+  .govuk-link:visited {
+    color: $app-records-link-colour;
+  }
+}
+
+.app-records-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: govuk-spacing(4);
+  margin-bottom: govuk-spacing(9);
+  flex-wrap: wrap;
+
+  .govuk-pagination {
+    flex: 0 0 auto;
+    margin-bottom: 0;
+    margin-left: 0;
+  }
+
+  .govuk-pagination__list {
+    margin-bottom: 0;
+  }
+
+  .govuk-pagination__item {
+    min-width: 34px;
+    min-height: 31px;
+    padding: 3px govuk-spacing(2);
+  }
+
+  .govuk-pagination__item--current {
+    background-color: $app-records-link-colour;
+  }
+}
+
+.app-records-pagination__summary {
+  display: flex;
+  align-items: center;
+  gap: govuk-spacing(4);
+  flex: 0 0 auto;
+}
+
+.app-records-pagination__summary [data-testid='app-records-results'] {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.app-records-pagination__control {
+  @include govuk-font(19, $weight: bold);
+
+  display: inline-flex;
+  align-items: center;
+  gap: govuk-spacing(3);
+  flex: 0 0 auto;
+  min-width: govuk-spacing(4);
+  min-height: govuk-spacing(7);
+  text-decoration: none;
+}
+
+.app-records-pagination__control .govuk-pagination__icon {
+  width: govuk-spacing(4);
+  height: govuk-spacing(4);
+  margin: 0;
+  color: $app-records-icon-colour;
+}
+
+.app-records-pagination__label {
+  text-decoration: underline;
+  text-decoration-thickness: inherit;
+  text-underline-offset: inherit;
+}
+
+.app-records-pagination__next {
+  margin-left: auto;
+}
+
+.app-records-pagination__next:link,
+.app-records-pagination__next:visited {
+  color: $app-records-link-colour;
+}
+
+.app-records-pagination__control--disabled {
+  color: $app-records-icon-colour;
+}
+
+.app-records-pagination__next.app-records-pagination__control--disabled {
+  color: $app-records-link-colour;
+}

@@ -1,0 +1,56 @@
+{% from "govuk/components/details/macro.njk" import govukDetails %}
+
+{% call govukDetails({
+  summaryText: t('home.howToRecord.title'),
+  id: "help-with-catch-recording"
+}) %}
+  <h2 class="govuk-heading-s">{{ t('helpPanel.copy.01') }}</h2>
+  <p class="govuk-body">{{ t('helpPanel.copy.02') }}</p>
+  <p class="govuk-body">
+    {{ t('helpPanel.copy.03') }}
+  </p>
+
+  <h2 class="govuk-heading-s">{{ t('helpPanel.copy.04') }}</h2>
+  <p class="govuk-body">
+    {{ t('helpPanel.copy.05') }}
+  </p>
+  <ul class="govuk-list govuk-list--bullet">
+    <li>{{ t('helpPanel.copy.06') }}</li>
+    <li>{{ t('helpPanel.copy.07') }}</li>
+    <li>{{ t('helpPanel.copy.08') }}</li>
+  </ul>
+
+  <h2 class="govuk-heading-s">{{ t('helpPanel.copy.09') }}</h2>
+  <p class="govuk-body">
+    {{ t('helpPanel.copy.10') }}
+  </p>
+  <p class="govuk-body">
+    {{ t('helpPanel.copy.11') }}
+  </p>
+
+  <h2 class="govuk-heading-s">{{ t('helpPanel.copy.12') }}</h2>
+  <p class="govuk-body">{{ t('helpPanel.copy.13') }}</p>
+  <p class="govuk-body">
+    {{ t('helpPanel.copy.14') }}
+  </p>
+  <p class="govuk-body">
+    {{ t('helpPanel.copy.15') }}
+  </p>
+{% endcall %}
+
+{% call govukDetails({
+  summaryText: t('home.help.title')
+}) %}
+  {% for status in [
+    { label: 'records.status.unsent', description: 'helpPanel.status.unsent' },
+    { label: 'records.status.submitted', description: 'helpPanel.status.received' },
+    { label: 'records.status.amended', description: 'helpPanel.status.amended' },
+    { label: 'records.status.late', description: 'helpPanel.status.late' },
+    { label: 'records.status.draft', description: 'helpPanel.status.draft' }
+  ] %}
+    <p class="govuk-body" data-testid="app-status-help">
+      {{ t(status.label) }}<br>
+      {{ t(status.description) }}
+    </p>
+  {% endfor %}
+{% endcall %}
