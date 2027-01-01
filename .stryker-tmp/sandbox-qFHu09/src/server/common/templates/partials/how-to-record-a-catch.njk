@@ -1,0 +1,49 @@
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+
+<h2 class="govuk-heading-m" id="what-we-need-from-you">{{ t('howToRecord.copy.01') }}</h2>
+<p class="govuk-body">{{ t('howToRecord.copy.02') }}</p>
+<p class="govuk-body">
+  {{ t('howToRecord.copy.03') }}
+</p>
+
+<h2 class="govuk-heading-m" id="when-to-create-your-record">{{ t('howToRecord.copy.04') }}</h2>
+<p class="govuk-body">{{ t('howToRecord.copy.05') }}</p>
+<ul class="govuk-list govuk-list--bullet">
+  <li>{{ t('howToRecord.copy.06') }}</li>
+  <li>{{ t('howToRecord.copy.07') }}</li>
+  <li>{{ t('howToRecord.copy.08') }}</li>
+</ul>
+
+{{ govukWarningText({
+  text: t('web.common.templates.partials.how-to-record-a-catch.copy.19.1'),
+  iconFallbackText: t('govuk.warningText.iconFallback')
+}) }}
+
+<h2 class="govuk-heading-m" id="special-cases-ices-areas">{{ t('howToRecord.copy.09') }}</h2>
+<p class="govuk-body">
+  {{ t('howToRecord.copy.10') }}
+</p>
+
+<h2 class="govuk-heading-m" id="how-to-create-a-record">{{ t('howToRecord.copy.11') }}</h2>
+<p class="govuk-body">
+  {{ t('howToRecord.copy.12') }}
+  <a class="govuk-link" href="https://play.google.com/store/apps/details?id=uk.gov.mmo.rcapp&amp;hl=en&amp;gl=GB">{{ t('howToRecord.copy.13') }}</a>
+  {{ t('howToRecord.copy.14') }}
+  <a class="govuk-link" href="https://apps.apple.com/gb/app/record-your-catch/id1475243969">{{ t('howToRecord.copy.15') }}</a>
+  {{ t('howToRecord.copy.16') }}
+</p>
+
+{% if showStartButton %}
+  {{ govukButton({
+    text: t('web.common.templates.partials.how-to-record-a-catch.copy.39.1'),
+    href: "/sign-in",
+    isStartButton: true,
+    classes: "app-guidance__start"
+  }) }}
+{% endif %}
+
+<h2 class="govuk-heading-m" id="get-help-with-your-record">{{ t('howToRecord.copy.17') }}</h2>
+<p class="govuk-body">{{ t('howToRecord.copy.18') }}</p>
+<p class="govuk-body">{{ t('howToRecord.copy.19') }}</p>
+<p class="govuk-body">{{ t('howToRecord.copy.20') }}</p>

@@ -22,6 +22,27 @@ describe('Frontend lifecycle display', () => {
     }
   )
 
+  test.each([
+    ['DRAFT', 'Draft', 0, 'draft', 'govuk-tag--grey'],
+    ['DRAFT', 'Amended', 1, 'draft', 'govuk-tag--grey'],
+    ['SUBMITTED', 'Submitted', 0, 'submitted', 'govuk-tag--green'],
+    ['SUBMITTED', 'Submitted', 1, 'submitted', 'govuk-tag--green'],
+    ['SUBMITTED', 'Submitted', 2, 'amended', 'govuk-tag--blue'],
+    ['SUBMITTED', 'Late', 2, 'late', 'govuk-tag--pink'],
+    ['COMPLETE', 'Complete', 0, 'complete', 'govuk-tag--grey']
+  ])(
+    'Should resolve %s/%s with %i submissions to the %s status and its tag',
+    (status, displayStatus, numberOfSubmissions, expected, tagClasses) => {
+      const resolved = getRecordStatus({
+        status,
+        displayStatus,
+        numberOfSubmissions
+      })
+      expect(resolved).toBe(expected)
+      expect(getStatusDisplay(resolved).tagClasses).toBe(tagClasses)
+    }
+  )
+
   test('Should pass through an unrecognised display status without a status key', () => {
     const record = { status: 'ARCHIVED', displayStatus: 'Archived' }
     expect(getRecordStatus(record)).toBeUndefined()

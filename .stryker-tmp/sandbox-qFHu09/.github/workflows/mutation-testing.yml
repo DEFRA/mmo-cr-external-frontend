@@ -1,0 +1,49 @@
+name: Mutation Testing
+
+# Proof of concept: run StrykerJS on demand from the Actions tab. Not part of PR checks yet,
+# because mutation runs take minutes per file. See docs/mutation-testing.md.
+on:
+  workflow_dispatch:
+    inputs:
+      mutate:
+        description: 'Optional glob(s) to mutate, comma-separated (default: the scope in stryker.config.mjs)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: Run StrykerJS
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Mutation testing
+        env:
+          MUTATE: ${{ inputs.mutate }}
+        run: |
+          if [ -n "$MUTATE" ]; then
+            npm run test:mutation -- --mutate "$MUTATE"
+          else
+            npm run test:mutation
+          fi
+
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: reports/mutation/
+          if-no-files-found: ignore

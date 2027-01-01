@@ -1,0 +1,63 @@
+{% extends 'layouts/page.njk' %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block pageContent %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <span class="govuk-caption-l" data-testid="app-add-gear-caption">{{ caption }}</span>
+
+      {% if pendingOption %}
+        <form method="post" novalidate>
+          <h1 class="govuk-heading-xl">{{ heading }}</h1>
+          <p class="govuk-body">{{ t('web.add-gear.index.copy.14.1') }}</p>
+          {% for measurement in pendingOption.measurements %}
+            {{ govukInput({
+              id: measurement.id,
+              name: measurement.id,
+              label: { text: measurement.label },
+              classes: "govuk-input--width-5",
+              inputmode: "numeric",
+              errorMessage: { text: fieldErrors[measurement.id] } if fieldErrors[measurement.id] else false
+            }) }}
+          {% endfor %}
+
+          {{ govukButton({ text: t('common.button.saveAndContinue') }) }}
+        </form>
+      {% else %}
+        <form method="post" novalidate>
+          <div class="govuk-form-group{{ ' govuk-form-group--error' if fieldErrors.gear }}">
+            <h1 class="govuk-label-wrapper">
+              <label class="govuk-label govuk-label--xl" for="gear">{{ heading }}</label>
+            </h1>
+            {% if fieldErrors.gear %}
+              <p id="gear-error" class="govuk-error-message">
+                <span class="govuk-visually-hidden">{{ t('a11y.errorPrefix') }}</span> {{ fieldErrors.gear }}
+              </p>
+            {% endif %}
+            <div class="app-statistical-area-search__control app-statistical-area-search__control--dropdown govuk-input--width-30">
+              <input
+                class="govuk-input app-statistical-area-search__input{{ ' govuk-input--error' if fieldErrors.gear }}"
+                id="gear"
+                name="gear"
+                type="text"
+                autocomplete="off"
+                placeholder="{{ t('common.autocomplete.placeholder') }}"
+                data-min-length="1"
+                aria-autocomplete="list"
+                aria-controls="gear-results"
+                aria-expanded="false"
+                data-port-search
+                {% if fieldErrors.gear %}aria-describedby="gear-error"{% endif %}
+              >
+            </div>
+            <ul id="gear-results" class="govuk-list app-statistical-area-search__results govuk-input--width-30" role="listbox" hidden data-port-results></ul>
+            <script type="application/json" data-port-search-data>{{ gearOptionLabels | dump | safe }}</script>
+          </div>
+
+          {{ govukButton({ text: t('common.button.saveAndContinue') }) }}
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

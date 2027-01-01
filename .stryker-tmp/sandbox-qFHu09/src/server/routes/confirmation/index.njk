@@ -1,0 +1,33 @@
+{% extends 'layouts/page.njk' %}
+{% from "govuk/components/panel/macro.njk" import govukPanel %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block pageContent %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {{ govukPanel({
+        titleText: heading,
+        html: t('confirmation.reference') + '<br><strong>' + reference + '</strong>'
+      }) }}
+
+      <h2 class="govuk-heading-m">{{ t('common.whatHappensNext') }}</h2>
+      <ul class="govuk-list govuk-list--bullet">
+        <li>{{ t('catchRecord.submissionSuccess.bullet.received') }}</li>
+        <li>{{ t('catchRecord.submissionSuccess.bullet.email') }}</li>
+        <li>{{ t('catchRecord.submissionSuccess.bullet.view') }}</li>
+        <li>{{ t('catchRecord.submissionSuccess.bullet.save') }}</li>
+      </ul>
+
+      <div class="govuk-button-group">
+        {{ govukButton({ text: t('web.confirmation.index.copy.21.1'), href: "/records" }) }}
+        {% if pdfHref %}
+          {{ govukButton({
+            text: t('web.confirmation.index.copy.25.1'),
+            href: pdfHref,
+            classes: "govuk-button--secondary"
+          }) }}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

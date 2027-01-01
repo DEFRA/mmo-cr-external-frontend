@@ -1,0 +1,29 @@
+{% extends 'layouts/page.njk' %}
+{% from "catch-record-summary-sections/macro.njk" import appCatchRecordSummarySections %}
+{% from "catch-record-declaration/macro.njk" import appCatchRecordDeclaration %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+
+{% block notification %}
+  {% if not liveAmendment %}{{ super() }}{% endif %}
+{% endblock %}
+
+{% block pageContent %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if liveAmendment %}
+        {% call govukNotificationBanner({ titleText: t('common.important') }) %}
+          <p class="govuk-body govuk-!-font-weight-bold">{{ t('web.edit-catch-record-review.index.copy.15.1') }}</p>
+          <p class="govuk-body">{{ submittedAt | formatDate("d MMMM yyyy HH:mm") if submittedAt else t('common.notAvailable') }}</p>
+          <p class="govuk-body govuk-!-font-weight-bold">{{ t('web.edit-catch-record-review.index.copy.17.1') }}</p>
+          <p class="govuk-body">{{ submittedBy or t('common.notAvailable') }}</p>
+        {% endcall %}
+      {% endif %}
+      <span class="govuk-caption-l" data-testid="app-edit-review-caption">{{ reference }}</span>
+      <h1 class="govuk-heading-xl" data-testid="app-heading-title">{{ heading }}</h1>
+
+      {{ appCatchRecordSummarySections(sections, gearGroups, trailingSections) }}
+
+      {{ appCatchRecordDeclaration(fieldErrors, false, false, submissionKey) }}
+    </div>
+  </div>
+{% endblock %}

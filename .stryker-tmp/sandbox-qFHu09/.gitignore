@@ -1,0 +1,17 @@
+.DS_Store
+.npm/
+.vscode/*
+!.vscode/settings.json
+.idea
+.public
+node_modules
+npm-debug.log
+coverage
+.cache
+.envrc
+tsconfig.tsbuildinfo
+.env
+.github/docs
+# Mutation testing (StrykerJS)
+.stryker-tmp
+reports

@@ -1150,6 +1150,16 @@ describe('Live catch records and section persistence', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('limit=100&status=DRAFT')
   })
 
+  test('Should show the signed-in user as the creator of each listed record', async () => {
+    const response = await call('GET', '/records')
+    const $ = load(response.result)
+    const createdBy = $('[data-testid="app-records-created-by"]')
+      .toArray()
+      .map((cell) => $(cell).text().trim())
+    expect(createdBy.length).toBeGreaterThan(0)
+    expect(createdBy).toEqual(Array(createdBy.length).fill('Skipper'))
+  })
+
   test('Should render status, progress, snapshots and submission links', async () => {
     await openRecord()
     const response = await call('GET', `/records/${record.id}`)
